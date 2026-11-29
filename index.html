@@ -6,761 +6,469 @@
   <title>Balkanci Chat</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-    body { background: #11111b; color: #cdd6f4; height: 100dvh; overflow: hidden; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #11111b; color: #cdd6f4; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 
-    /* LOGIN EKRAN */
-    #loginScreen {
-      position: fixed; inset: 0; background: #11111b;
-      display: flex; align-items: center; justify-content: center;
-      padding: 16px; z-index: 100;
-    }
-    .login-box {
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 14px;
-      padding: 24px; width: 100%; max-width: 390px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-    }
-    .login-box h1 { text-align: center; color: #89b4fa; font-size: 24px; margin-bottom: 6px; }
-    #connStatus { text-align: center; font-size: 12px; margin-bottom: 16px; color: #f9e2af; }
-    .mode-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 16px; }
-    .mode-btn {
-      background: #313244; color: #cdd6f4; border: none; border-radius: 8px;
-      padding: 9px 4px; font-size: 13px; cursor: pointer; font-weight: 600;
-    }
-    .mode-btn.active { background: #89b4fa; color: #11111b; }
-    .login-box input {
-      width: 100%; background: #181825; border: 1px solid #45475a; color: #cdd6f4;
-      border-radius: 8px; padding: 11px 12px; font-size: 15px; margin-bottom: 10px; outline: none;
-    }
-    .login-box input:focus { border-color: #89b4fa; }
-    #loginSubmit {
-      width: 100%; background: #a6e3a1; color: #11111b; border: none; border-radius: 8px;
-      padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px;
-    }
-    #loginErr { color: #f38ba8; font-size: 13px; text-align: center; margin-top: 10px; min-height: 18px; }
+    #loginScreen { position: fixed; inset: 0; background: #11111b; display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .login-card { background: #1e1e2e; padding: 24px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
+    .login-card h2 { text-align: center; color: #89b4fa; margin-bottom: 6px; }
+    #connStatus { text-align: center; font-size: 12px; margin-bottom: 14px; color: #a6e3a1; }
+    .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 14px; }
+    .modes button { background: #313244; color: #cdd6f4; border: none; padding: 8px 4px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .modes button.active { background: #89b4fa; color: #11111b; font-weight: bold; }
+    .login-card input { width: 100%; padding: 11px; margin-bottom: 10px; border-radius: 6px; border: 1px solid #45475a; background: #181825; color: #fff; font-size: 15px; }
+    .btn-enter { width: 100%; padding: 12px; background: #a6e3a1; color: #11111b; border: none; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; }
+    #loginErr { color: #f38ba8; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
 
-    /* GLAVNO SUCELJE */
-    #chatScreen { display: none; flex-direction: column; height: 100dvh; width: 100%; }
+    #chatScreen { display: none; flex-direction: column; height: 100dvh; }
+    header { background: #181825; padding: 8px 10px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #313244; flex-shrink: 0; }
+    #tabs { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+    #tabs::-webkit-scrollbar { display: none; }
+    .tab { background: #313244; color: #cdd6f4; border: none; padding: 7px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+    .tab.active { background: #89b4fa; color: #11111b; font-weight: bold; }
+    .tab.unread { background: #fab387 !important; color: #11111b !important; font-weight: bold; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.7; } }
+    .tab .close-tab { font-weight: bold; opacity: 0.7; padding-left: 4px; }
+    .hdr-btn { background: #45475a; color: #fff; border: none; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+    .hdr-btn.danger { background: #f38ba8; color: #11111b; font-weight: bold; }
 
-    .top-bar {
-      background: #181825; border-bottom: 1px solid #313244;
-      padding: 8px 10px; display: flex; align-items: center; gap: 6px;
-      overflow-x: auto; flex-shrink: 0;
-    }
-    .tab-btn {
-      background: #313244; color: #cdd6f4; border: none; border-radius: 8px;
-      padding: 7px 12px; font-size: 13px; font-weight: 600; cursor: pointer;
-      white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
-    }
-    .tab-btn.active { background: #89b4fa !important; color: #11111b !important; animation: none !important; }
-    .tab-btn.unread {
-      background: #fab387 !important; color: #11111b !important; font-weight: 700 !important;
-      animation: pulseAlert 1.2s infinite;
-    }
-    .tab-close { font-weight: 800; opacity: 0.75; padding-left: 4px; }
-    .top-spacer { flex: 1; }
-    .admin-open-btn { background: #f9e2af; color: #11111b; }
-    .logout-btn { background: #f38ba8; color: #11111b; }
+    #miniPlayer { display: none; background: #181825; border-bottom: 1px solid #313244; padding: 6px 10px; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+    #miniPlayer iframe { width: 220px; height: 124px; border: none; border-radius: 6px; }
 
-    @keyframes pulseAlert {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.04); }
-    }
+    .main-area { display: flex; flex: 1; overflow: hidden; }
+    .rooms-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+    .room-box { flex: 1; overflow-y: auto; padding: 12px; display: none; flex-direction: column; gap: 8px; }
+    .room-box.active { display: flex; }
 
-    /* MINI PLAYER */
-    #miniPlayerBar {
-      display: none; background: #1e1e2e; border-bottom: 1px solid #45475a;
-      padding: 6px 10px; align-items: center; gap: 10px; flex-shrink: 0;
-    }
-    #miniPlayerFrame { width: 220px; height: 124px; border-radius: 8px; border: none; background: #000; }
-    .mini-close {
-      background: #f38ba8; color: #11111b; border: none; border-radius: 8px;
-      padding: 6px 10px; font-weight: 700; cursor: pointer; font-size: 12px;
-    }
+    .msg { background: #1e1e2e; padding: 8px 11px; border-radius: 8px; line-height: 1.4; font-size: 14px; word-break: break-word; }
+    .msg .meta { font-size: 11px; color: #a6adc8; margin-bottom: 2px; }
+    .msg .author { font-weight: bold; color: #89b4fa; }
+    .msg .author.admin { color: #f38ba8; }
+    .sys-msg { text-align: center; font-size: 12px; color: #a6adc8; font-style: italic; padding: 2px 0; }
 
-    /* SREDISNJI DIO */
-    .main-area { display: flex; flex: 1; min-height: 0; width: 100%; overflow: hidden; }
+    .yt-box { margin-top: 6px; width: 100%; max-width: 420px; }
+    .yt-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; }
+    .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
+    .yt-pin { margin-top: 4px; background: #313244; color: #fab387; border: 1px solid #45475a; padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; width: 100%; }
 
-    .chat-col { display: flex; flex-direction: column; flex: 1; min-width: 0; height: 100%; }
-    .room-pane {
-      display: none; flex-direction: column; flex: 1; overflow-y: auto;
-      padding: 12px; gap: 8px; min-height: 0;
-    }
-    .room-pane.active { display: flex; }
-
-    .msg {
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 10px;
-      padding: 8px 11px; line-height: 1.45; font-size: 14.5px; word-break: break-word;
-      content-visibility: auto; contain-intrinsic-size: 60px;
-    }
-    .msg-head { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; font-size: 13px; }
-    .msg-author { font-weight: 700; color: #89b4fa; cursor: pointer; }
-    .msg-author.admin { color: #f38ba8; }
-    .msg-time { color: #6c7086; font-size: 11px; }
-    .sys-msg { color: #a6adc8; font-size: 12.5px; font-style: italic; padding: 2px 6px; }
-
-    /* KOMPAKTNI YOUTUBE OKVIR NA PC-u */
-    .yt-box { margin-top: 8px; width: 100%; max-width: 420px; }
-    .yt { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #000; }
-    .yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-    .yt-pin-btn {
-      margin-top: 6px; background: #313244; color: #89b4fa; border: 1px solid #45475a;
-      border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
-    }
-    .yt-pin-btn:hover { background: #45475a; }
-
-    /* SMAJLIJI I UNOS */
-    .emoji-section {
-      background: #181825; border-top: 1px solid #313244;
-      padding: 6px 8px; position: relative; flex-shrink: 0; width: 100%;
-    }
-    .quick-emojis {
-      display: flex; flex-wrap: wrap; gap: 4px; width: 100%; align-items: center;
-    }
-    .em-btn {
-      background: #252536; border: none; border-radius: 6px; padding: 4px 7px;
-      font-size: 18px; cursor: pointer; line-height: 1.2;
-    }
-    .em-btn:hover { background: #313244; }
-    .more-em-btn {
-      background: #313244; color: #cdd6f4; border: none; border-radius: 6px;
-      padding: 5px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer;
-    }
-    #emojiPopup {
-      display: none; position: absolute; bottom: 100%; left: 0; right: 0;
-      background: #1e1e2e; border-top: 1px solid #45475a; border-bottom: 1px solid #45475a;
-      padding: 8px; max-height: 190px; overflow-y: auto;
-      flex-wrap: wrap; gap: 4px; z-index: 40; box-shadow: 0 -8px 24px rgba(0,0,0,0.45);
-    }
-    #emojiPopup.open { display: flex; }
-
-    .input-bar {
-      background: #181825; padding: 8px; display: flex; gap: 8px;
-      border-top: 1px solid #313244; flex-shrink: 0;
-    }
-    #msgInput {
-      flex: 1; background: #11111b; border: 1px solid #45475a; color: #cdd6f4;
-      border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none; min-width: 0;
-    }
-    #sendBtn {
-      background: #89b4fa; color: #11111b; border: none; border-radius: 10px;
-      padding: 0 16px; font-weight: 700; font-size: 14px; cursor: pointer; flex-shrink: 0;
-    }
-
-    /* LISTA KORISNIKA */
-    #userSidebar {
-      width: 220px; background: #181825; border-left: 1px solid #313244;
-      display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s ease;
-    }
-    #userSidebar.narrow { width: 88px; }
-    .side-head {
-      padding: 9px 10px; font-size: 13px; font-weight: 700; color: #a6adc8;
-      border-bottom: 1px solid #313244; display: flex; justify-content: space-between; align-items: center;
-    }
+    #userSidebar { width: 200px; background: #181825; border-left: 1px solid #313244; display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s; }
+    #userSidebar.narrow { width: 84px; }
+    .sidebar-hdr { padding: 8px; font-size: 12px; font-weight: bold; color: #a6adc8; border-bottom: 1px solid #313244; display: flex; justify-content: space-between; align-items: center; }
     #userList { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
-    .u-row {
-      background: #1e1e2e; border: 1px solid #313244; border-radius: 8px;
-      padding: 7px 8px; display: flex; align-items: center; justify-content: space-between; gap: 4px;
-      cursor: pointer; font-size: 13px;
-    }
-    .u-row.pvt-unread {
-      background: #fab387 !important; color: #11111b !important; border-color: #fab387 !important;
-      font-weight: 700; animation: pulseAlert 1.2s infinite;
-    }
-    .u-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-    .u-admin { color: #f38ba8; }
-    .u-row.pvt-unread .u-admin { color: #11111b; }
-    .u-actions { display: flex; gap: 3px; flex-shrink: 0; }
-    #userSidebar.narrow .u-actions { display: none; }
-    .act-btn {
-      border: none; border-radius: 5px; padding: 2px 5px; font-size: 10.5px; font-weight: 700; cursor: pointer;
-    }
-    .kick-btn { background: #f9e2af; color: #11111b; }
-    .ban-btn { background: #f38ba8; color: #11111b; }
+    .u-item { background: #1e1e2e; padding: 7px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; border: 1px solid transparent; }
+    .u-item:hover { border-color: #89b4fa; }
+    .u-item.pvt-unread { background: rgba(250, 179, 135, 0.2); border-color: #fab387; animation: pulse 1.2s infinite; }
+    .u-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; overflow: hidden; }
+    .u-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .u-name.admin { color: #f38ba8; font-weight: bold; }
+    .pvt-badge { background: #fab387; color: #11111b; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 4px; flex-shrink: 0; }
+    .adm-mini { display: flex; gap: 4px; }
+    .adm-mini button { flex: 1; font-size: 10px; padding: 2px 4px; border: none; border-radius: 4px; cursor: pointer; background: #45475a; color: #fff; }
+    .adm-mini button.ban { background: #f38ba8; color: #11111b; font-weight: bold; }
 
     @media (max-width: 700px) {
-      #userSidebar { width: 130px; }
+      #userSidebar { width: 132px; }
       #userSidebar.narrow { width: 66px; }
       .yt-box { max-width: 100%; }
-      #miniPlayerFrame { width: 170px; height: 96px; }
     }
 
-    /* ADMIN MODAL */
-    #adminModal {
-      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
-      align-items: center; justify-content: center; z-index: 200; padding: 16px;
-    }
-    .modal-card {
-      background: #1e1e2e; border: 1px solid #45475a; border-radius: 12px;
-      padding: 18px; width: 100%; max-width: 420px; max-height: 80dvh; overflow-y: auto;
-    }
-    .modal-card h3 { margin-bottom: 10px; color: #f9e2af; }
+    .emoji-wrap { background: #181825; border-top: 1px solid #313244; padding: 6px 10px; position: relative; }
+    .quick-emojis { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-height: 76px; overflow: hidden; }
+    .em-btn { background: #1e1e2e; border: 1px solid #313244; border-radius: 6px; padding: 4px 7px; font-size: 17px; cursor: pointer; }
+    .em-more { background: #313244; color: #89b4fa; border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
+    #emojiPopup { display: none; position: absolute; bottom: 100%; left: 0; right: 0; background: #1e1e2e; border-top: 1px solid #45475a; padding: 10px; max-height: 210px; overflow-y: auto; flex-wrap: wrap; gap: 5px; z-index: 50; box-shadow: 0 -6px 20px rgba(0,0,0,0.5); }
+    #emojiPopup.open { display: flex; }
+
+    .input-bar { background: #181825; padding: 8px 10px; display: flex; gap: 8px; border-top: 1px solid #313244; }
+    #msgInput { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #45475a; background: #11111b; color: #fff; font-size: 15px; }
+    #sendBtn { background: #89b4fa; color: #11111b; border: none; padding: 0 18px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
+
+    #adminModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); align-items: center; justify-content: center; z-index: 200; padding: 16px; }
+    .modal-box { background: #1e1e2e; padding: 20px; border-radius: 12px; width: 100%; max-width: 420px; max-height: 80vh; overflow-y: auto; }
+    .modal-box h3 { margin-bottom: 12px; color: #89b4fa; display: flex; justify-content: space-between; }
     .adm-sec { margin-bottom: 14px; }
-    .adm-item {
-      display: flex; justify-content: space-between; align-items: center;
-      background: #181825; padding: 6px 10px; border-radius: 6px; margin-top: 5px; font-size: 13px;
-    }
+    .adm-sec h4 { font-size: 13px; color: #fab387; margin-bottom: 6px; }
+    .adm-row { display: flex; justify-content: space-between; align-items: center; background: #181825; padding: 6px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 13px; }
+    .adm-row button { background: #a6e3a1; color: #11111b; border: none; padding: 4px 8px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11px; }
   </style>
 </head>
 <body>
 
-  <!-- EKRAN PRIJAVE -->
   <div id="loginScreen">
-    <div class="login-box">
-      <h1>Balkanci Chat</h1>
-      <div id="connStatus">Verzija v4.3 • Spajanje...</div>
-      <div class="mode-tabs">
-        <button type="button" class="mode-btn active" data-mode="guest" onclick="setMode('guest')">Gost</button>
-        <button type="button" class="mode-btn" data-mode="login" onclick="setMode('login')">Prijava</button>
-        <button type="button" class="mode-btn" data-mode="register" onclick="setMode('register')">Registracija</button>
-        <button type="button" class="mode-btn" data-mode="admin" onclick="setMode('admin')">Admin</button>
+    <div class="login-card">
+      <h2>Balkanci Chat</h2>
+      <div id="connStatus">● Povezano sa serverom</div>
+      <div class="modes">
+        <button class="active" onclick="setMode('guest', this)">Gost</button>
+        <button onclick="setMode('login', this)">Prijava</button>
+        <button onclick="setMode('register', this)">Registracija</button>
+        <button onclick="setMode('admin', this)">Admin</button>
       </div>
-      <input id="inpName" type="text" placeholder="Unesi nadimak (2-20 znakova)" maxlength="20" />
+      <input id="inpName" type="text" placeholder="Unesi nadimak (1-20 znakova)" maxlength="20" />
       <input id="inpPass" type="password" placeholder="Lozinka" style="display:none;" />
-      <button id="loginSubmit" type="button" onclick="submitJoin()">Uđi u chat</button>
+      <button class="btn-enter" onclick="enterChat()">Uđi u chat</button>
       <div id="loginErr"></div>
     </div>
   </div>
 
-  <!-- GLAVNO SUCELJE -->
   <div id="chatScreen">
-    <div class="top-bar" id="topBar">
-      <button type="button" id="tabMain" class="tab-btn active" onclick="handleMainTabClick()">Glavna soba</button>
-      <div id="pvtTabs" style="display:flex; gap:6px;"></div>
-      <div class="top-spacer"></div>
-      <button type="button" id="btnAdminPanel" class="tab-btn admin-open-btn" style="display:none;" onclick="openAdminModal()">Admin</button>
-      <button type="button" class="tab-btn logout-btn" onclick="doLogout()">Odjava</button>
-    </div>
-
-    <div id="miniPlayerBar">
-      <iframe id="miniPlayerFrame" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <span style="font-size:12px; color:#a6adc8;">Mini-player aktivan (svira i u PVT)</span>
-        <button type="button" class="mini-close" onclick="closeMiniPlayer()">✕ Zatvori player</button>
+    <header>
+      <div id="tabs">
+        <button id="tabMain" class="tab active" onclick="openRoom('main')">Glavna soba</button>
       </div>
+      <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">Admin</button>
+      <button class="hdr-btn danger" onclick="logout()">Odjava</button>
+    </header>
+
+    <div id="miniPlayer">
+      <div id="miniFrameWrap"></div>
+      <button class="hdr-btn danger" onclick="closeMini()">✕ Zatvori video</button>
     </div>
 
     <div class="main-area">
-      <div class="chat-col">
-        <div id="pane_main" class="room-pane active"></div>
-        <div id="pvtPanes" style="display:contents;"></div>
-
-        <div class="emoji-section">
-          <div id="emojiPopup"></div>
-          <div class="quick-emojis" id="quickEmojis"></div>
-        </div>
-
-        <div class="input-bar">
-          <input id="msgInput" type="text" placeholder="Napiši poruku ili zalijepi YouTube link..." maxlength="600" />
-          <button id="sendBtn" type="button" onclick="sendMessage()">Pošalji</button>
-        </div>
+      <div class="rooms-wrap" id="roomsWrap">
+        <div id="room-main" class="room-box active"></div>
       </div>
 
-      <div id="userSidebar">
-        <div class="side-head">
-          <span id="uCount">Online (0)</span>
-          <button type="button" style="background:none;border:none;color:#89b4fa;cursor:pointer;font-weight:700;" onclick="toggleSidebarWidth()">⇄</button>
+      <aside id="userSidebar">
+        <div class="sidebar-hdr">
+          <span id="userCount">Online (0)</span>
+          <button style="background:none;border:none;color:#89b4fa;cursor:pointer;font-size:13px;" onclick="toggleSidebarWidth()">⇄</button>
         </div>
         <div id="userList"></div>
-      </div>
+      </aside>
+    </div>
+
+    <div class="emoji-wrap">
+      <div id="emojiPopup"></div>
+      <div class="quick-emojis" id="quickEmojis"></div>
+    </div>
+
+    <div class="input-bar">
+      <input id="msgInput" type="text" placeholder="Napiši poruku ili zalijepi YouTube link..." autocomplete="off" />
+      <button id="sendBtn" onclick="sendMsg()">Pošalji</button>
     </div>
   </div>
 
-  <!-- ADMIN MODAL -->
-  <div id="adminModal" onclick="if(event.target===this)this.style.display='none'">
-    <div class="modal-card">
-      <h3>Admin upravljanje</h3>
-      <div class="adm-sec">
-        <strong>Izbačeni (Kick):</strong>
-        <div id="admKicked"></div>
-      </div>
-      <div class="adm-sec">
-        <strong>Banirani (IP Ban):</strong>
-        <div id="admBanned"></div>
-      </div>
-      <div class="adm-sec">
-        <strong>Registrirani korisnici:</strong>
-        <div id="admReg"></div>
-      </div>
-      <button type="button" class="tab-btn logout-btn" style="width:100%;justify-content:center;" onclick="document.getElementById('adminModal').style.display='none'">Zatvori</button>
+  <div id="adminModal">
+    <div class="modal-box">
+      <h3>Admin Panel <button class="hdr-btn" onclick="document.getElementById('adminModal').style.display='none'">✕</button></h3>
+      <div class="adm-sec"><h4>Banovani korisnici</h4><div id="admBanned"></div></div>
+      <div class="adm-sec"><h4>Izbačeni (Kick)</h4><div id="admKicked"></div></div>
+      <div class="adm-sec"><h4>Registrirani članovi</h4><div id="admReg"></div></div>
     </div>
   </div>
 
-  <script>
-    const socket = io({
-      reconnection: true,
-      reconnectionDelay: 500,
-      reconnectionDelayMax: 3000
+<script>
+  const socket = io({ reconnection: true, reconnectionDelay: 500, reconnectionDelayMax: 3000 });
+  let loginMode = 'guest';
+  let me = null;
+  let activeRoom = 'main';
+  let onlineUsers = [];
+  const pvtUnread = new Set();
+  const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
+  sessionStorage.setItem('chatToken', sessionToken);
+
+  const QUICK_EMOJIS = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','👎','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
+  const ALL_EMOJIS = [
+    '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙',
+    '😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥',
+    '😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓',
+    '🧐','😕','😟','🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣',
+    '😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👻','👽','🤖','❤️','🧡',
+    '💛','💚','💙','💜','🖤','🤍','💔','❣️','💕','💞','💓','💗','💖','💘','💝','👍','👎','👊','✊','🤛',
+    '🤜','🤞','✌️','🤟','🤘','👌','🤏','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤙','💪','🙏',
+    '🍻','🍺','🍷','🥂','🥃','🍸','🍹','☕','🍕','🍔','🍟','🌭','🍿','🎂','🍰','🍫','⚽','🏀','🏈','🎾',
+    '🎵','🎶','🎤','🎧','🎸','🥁','🔥','✨','🌟','💥','💯','🎉','🎊','🎈','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰'
+  ];
+
+  function initEmojis() {
+    const qBox = document.getElementById('quickEmojis');
+    const pBox = document.getElementById('emojiPopup');
+    QUICK_EMOJIS.forEach(e => {
+      const b = document.createElement('button');
+      b.className = 'em-btn'; b.textContent = e;
+      b.onclick = () => addEmoji(e);
+      qBox.appendChild(b);
     });
+    const more = document.createElement('button');
+    more.className = 'em-more'; more.textContent = '😊 Više';
+    more.onclick = () => pBox.classList.toggle('open');
+    qBox.appendChild(more);
 
-    let currentMode = 'guest';
-    let me = null;
-    let activeTab = 'main';
-    const openPvts = {};
-    const unreadPvts = {};
-
-    const QUICK_LIST = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😭','😡','👍','👎','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸'];
-    const ALL_EMOJIS = [
-      '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙',
-      '😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥',
-      '😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓',
-      '🧐','😕','😟','🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣',
-      '😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','💩','🤡','👻','👽','🤖','💋','💌','💘',
-      '💝','💖','💗','💓','💞','💕','💟','❣️','💔','❤️','🧡','💛','💚','💙','💜','🤎','🖤','🤍','💯','💢',
-      '💥','💫','💦','💨','👋','🤚','🖐️','✋','🖖','👌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇',
-      '☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','👐','🤲','🤝','🙏','💪','🧠','👀','🌹','🥀','🌺','🌻',
-      '🍀','🍁','🍂','🌍','☀️','🌙','⭐','⚡','🔥','💧','🌊','🍎','🍕','🍔','🍟','🌭','🍿','🍩','🍪','🎂',
-      '🍰','🍫','🍬','☕','🍵','🥤','🍺','🍻','🥂','🍷','🥃','🍸','🍹','🍾','⚽','🏀','🏈','🎾','🏐','🎱',
-      '🎮','🎲','🎸','🎤','🎧','🎼','🎹','🥁','🎺','🎻','🚗','🚕','✈️','🚀','🛸','⌚','📱','💻','📷','💡',
-      '💰','💎','🎁','🎈','🎉','🎊','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','🇩🇪','🇦🇹','🇨🇭','🇺🇸','🇪🇺'
-    ];
-
-    function initEmojis() {
-      const qBox = document.getElementById('quickEmojis');
-      QUICK_LIST.forEach((em) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'em-btn';
-        b.textContent = em;
-        b.onclick = () => insertEmoji(em);
-        qBox.appendChild(b);
-      });
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'more-em-btn';
-      more.textContent = '😊 Više';
-      more.onclick = (e) => {
-        e.stopPropagation();
-        document.getElementById('emojiPopup').classList.toggle('open');
-      };
-      qBox.appendChild(more);
-
-      const pop = document.getElementById('emojiPopup');
-      ALL_EMOJIS.forEach((em) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'em-btn';
-        b.textContent = em;
-        b.onclick = () => {
-          insertEmoji(em);
-          pop.classList.remove('open');
-        };
-        pop.appendChild(b);
-      });
-    }
-    initEmojis();
-
-    document.addEventListener('click', (e) => {
-      const pop = document.getElementById('emojiPopup');
-      if (pop.classList.contains('open') && !e.target.closest('.emoji-section')) {
-        pop.classList.remove('open');
-      }
+    ALL_EMOJIS.forEach(e => {
+      const b = document.createElement('button');
+      b.className = 'em-btn'; b.textContent = e;
+      b.onclick = () => { addEmoji(e); pBox.classList.remove('open'); };
+      pBox.appendChild(b);
     });
+  }
+  initEmojis();
 
-    function insertEmoji(em) {
-      const inp = document.getElementById('msgInput');
-      inp.value += em;
-      inp.focus();
-    }
+  function addEmoji(e) {
+    const inp = document.getElementById('msgInput');
+    inp.value += e;
+    inp.focus();
+  }
 
-    socket.on('connect', () => {
-      const st = document.getElementById('connStatus');
-      st.textContent = 'Verzija v4.3 • ● Povezano sa serverom';
-      st.style.color = '#a6e3a1';
+  function setMode(mode, btn) {
+    loginMode = mode;
+    document.querySelectorAll('.modes button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const pass = document.getElementById('inpPass');
+    const name = document.getElementById('inpName');
+    pass.style.display = mode === 'guest' ? 'none' : 'block';
+    if (mode === 'admin' && !name.value) name.value = 'Admin';
+  }
 
-      const saved = sessionStorage.getItem('balkanci_session');
-      if (saved) {
-        try {
-          const s = JSON.parse(saved);
-          socket.emit('resumeSession', { token: s.token, name: s.name }, (res) => {
-            if (res && res.ok) {
-              me = s;
-              me.id = res.id;
-              sessionStorage.setItem('balkanci_session', JSON.stringify(me));
-              showChatUI();
-            } else {
-              socket.emit('join', { mode: s.mode, name: s.name, pass: s.pass, token: s.token });
-            }
-          });
-        } catch (e) {}
-      }
-    });
+  function enterChat() {
+    const name = document.getElementById('inpName').value.trim();
+    const pass = document.getElementById('inpPass').value.trim();
+    const err = document.getElementById('loginErr');
+    err.textContent = '';
 
-    socket.on('disconnect', () => {
-      const st = document.getElementById('connStatus');
-      st.textContent = 'Verzija v4.3 • ● Ponovno spajanje...';
-      st.style.color = '#f38ba8';
-    });
-
-    function setMode(m) {
-      currentMode = m;
-      document.querySelectorAll('.mode-btn').forEach((b) => {
-        b.classList.toggle('active', b.dataset.mode === m);
-      });
-      const inpName = document.getElementById('inpName');
-      const inpPass = document.getElementById('inpPass');
-      document.getElementById('loginErr').textContent = '';
-      if (m === 'guest') {
-        inpPass.style.display = 'none';
-      } else {
-        inpPass.style.display = 'block';
-        if (m === 'admin' && !inpName.value) inpName.value = 'Admin';
-      }
-    }
-
-    function submitJoin() {
-      const name = document.getElementById('inpName').value.trim();
-      const pass = document.getElementById('inpPass').value.trim();
-      const errEl = document.getElementById('loginErr');
-      errEl.textContent = '';
-
-      if (!name) {
-        errEl.textContent = 'Upišite nadimak.';
+    socket.emit('join', { mode: loginMode, name, pass, token: sessionToken }, res => {
+      if (!res?.ok) {
+        err.textContent = res?.err || 'Greška pri prijavi.';
         return;
       }
-      const token = 'tok_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
-      socket.emit('join', { mode: currentMode, name, pass, token }, (res) => {
-        if (res && !res.ok && res.err) {
-          errEl.textContent = res.err;
-        }
-      });
-    }
-
-    document.getElementById('inpName').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') submitJoin();
-    });
-    document.getElementById('inpPass').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') submitJoin();
-    });
-
-    socket.on('authErr', (msg) => {
-      document.getElementById('loginErr').textContent = msg;
-    });
-
-    socket.on('joined', (user) => {
-      me = {
-        id: user.id,
-        name: user.name,
-        isAdmin: user.isAdmin,
-        isReg: user.isReg,
-        token: user.token,
-        mode: currentMode,
-        pass: document.getElementById('inpPass').value.trim()
-      };
-      sessionStorage.setItem('balkanci_session', JSON.stringify(me));
-      showChatUI();
-    });
-
-    function showChatUI() {
+      me = res.user;
+      sessionStorage.setItem('chatUser', JSON.stringify(me));
       document.getElementById('loginScreen').style.display = 'none';
       document.getElementById('chatScreen').style.display = 'flex';
-      document.getElementById('btnAdminPanel').style.display = me && me.isAdmin ? 'inline-flex' : 'none';
-    }
-
-    socket.on('forceLogout', (reason) => {
-      sessionStorage.removeItem('balkanci_session');
-      alert(reason || 'Odjavljeni ste.');
-      location.reload();
+      if (me.isAdmin) document.getElementById('btnAdminPanel').style.display = 'inline-block';
     });
+  }
 
-    function doLogout() {
-      sessionStorage.removeItem('balkanci_session');
-      location.reload();
-    }
+  document.getElementById('inpName').addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
+  document.getElementById('inpPass').addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
+  document.getElementById('msgInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendMsg(); });
 
-    let scrollScheduled = false;
-    function scrollToBottom(pane) {
-      if (!pane || scrollScheduled) return;
-      scrollScheduled = true;
-      requestAnimationFrame(() => {
-        pane.scrollTop = pane.scrollHeight;
-        scrollScheduled = false;
+  socket.on('connect', () => {
+    document.getElementById('connStatus').textContent = '● Povezano sa serverom';
+    document.getElementById('connStatus').style.color = '#a6e3a1';
+    const saved = sessionStorage.getItem('chatUser');
+    if (saved && me) {
+      const u = JSON.parse(saved);
+      socket.emit('resume', { token: sessionToken, name: u.name }, res => {
+        if (res?.ok) me = res.user;
       });
     }
+  });
 
-    function appendMessage(pane, htmlContent, isSys) {
-      const div = document.createElement('div');
-      div.className = isSys ? 'sys-msg' : 'msg';
-      div.innerHTML = htmlContent;
-      pane.appendChild(div);
-      if (pane.classList.contains('active')) {
-        scrollToBottom(pane);
-      }
+  socket.on('disconnect', () => {
+    document.getElementById('connStatus').textContent = '● Ponovno spajanje...';
+    document.getElementById('connStatus').style.color = '#fab387';
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && me && !socket.connected) {
+      socket.connect();
     }
+  });
 
-    socket.on('sys', (text) => {
-      appendMessage(document.getElementById('pane_main'), text, true);
-    });
+  function logout() {
+    sessionStorage.removeItem('chatUser');
+    location.reload();
+  }
 
-    socket.on('pubMsg', (m) => {
-      const pane = document.getElementById('pane_main');
-      const cls = m.isAdmin ? 'msg-author admin' : 'msg-author';
-      const html =
-        '<div class="msg-head">' +
-        '<span class="' + cls + '" onclick="openPvt(\'' + m.fromId + '\', \'' + escAttr(m.fromName) + '\')">' + escHtml(m.fromName) + '</span>' +
-        '<span class="msg-time">' + m.time + '</span>' +
-        '</div>' +
-        '<div>' + m.html + '</div>';
-      appendMessage(pane, html, false);
+  socket.on('forceLogout', msg => {
+    alert(msg);
+    logout();
+  });
 
-      if (activeTab !== 'main') {
-        const tabMain = document.getElementById('tabMain');
-        tabMain.classList.remove('active');
-        tabMain.classList.add('unread');
-        tabMain.textContent = '💬 Glavna soba';
-      }
-    });
+  function toggleSidebarWidth() {
+    document.getElementById('userSidebar').classList.toggle('narrow');
+  }
 
-    socket.on('pvtMsg', (m) => {
-      const peerName = m.fromName.toLowerCase() === me.name.toLowerCase() ? m.toName : m.fromName;
-      const peerId = m.fromName.toLowerCase() === me.name.toLowerCase() ? m.toId : m.fromId;
-      const key = peerName.toLowerCase();
+  function ensurePvtRoom(partnerName) {
+    const roomId = 'pvt-' + partnerName;
+    if (!document.getElementById('room-' + roomId)) {
+      const box = document.createElement('div');
+      box.id = 'room-' + roomId;
+      box.className = 'room-box';
+      document.getElementById('roomsWrap').appendChild(box);
 
-      ensurePvtRoom(key, peerName, peerId);
-      const pane = document.getElementById('pane_pvt_' + key);
-      const html =
-        '<div class="msg-head">' +
-        '<span class="msg-author">' + escHtml(m.fromName) + '</span>' +
-        '<span class="msg-time">' + m.time + '</span>' +
-        '</div>' +
-        '<div>' + m.html + '</div>';
-      appendMessage(pane, html, false);
-
-      if (activeTab !== 'pvt_' + key) {
-        unreadPvts[key] = true;
-        const tab = document.getElementById('tab_pvt_' + key);
-        if (tab) tab.classList.add('unread');
-        renderUserList(lastUsers);
-      }
-    });
-
-    function ensurePvtRoom(key, peerName, peerId) {
-      if (!openPvts[key]) {
-        openPvts[key] = { key, name: peerName, id: peerId };
-        const tab = document.createElement('button');
-        tab.type = 'button';
-        tab.id = 'tab_pvt_' + key;
-        tab.className = 'tab-btn';
-        tab.innerHTML = '<span>PM: ' + escHtml(peerName) + '</span><span class="tab-close" onclick="closePvt(event, \'' + key + '\')">✕</span>';
-        tab.onclick = () => switchTab('pvt_' + key);
-        document.getElementById('pvtTabs').appendChild(tab);
-
-        const pane = document.createElement('div');
-        pane.id = 'pane_pvt_' + key;
-        pane.className = 'room-pane';
-        document.getElementById('pvtPanes').appendChild(pane);
-      } else if (peerId) {
-        openPvts[key].id = peerId;
-      }
+      const tab = document.createElement('button');
+      tab.id = 'tab-' + roomId;
+      tab.className = 'tab';
+      tab.innerHTML = `<span>PM: ${escHtml(partnerName)}</span><span class="close-tab" onclick="closePvt(event, '${roomId}')">✕</span>`;
+      tab.onclick = () => openRoom(roomId);
+      document.getElementById('tabs').appendChild(tab);
     }
+    return roomId;
+  }
 
-    function openPvt(id, name) {
-      if (!me || name.toLowerCase() === me.name.toLowerCase()) return;
-      const key = name.toLowerCase();
-      ensurePvtRoom(key, name, id);
-      switchTab('pvt_' + key);
+  function openRoom(roomId) {
+    if (roomId === 'main' && activeRoom === 'main') {
+      toggleSidebarWidth();
+      return;
     }
+    activeRoom = roomId;
 
-    function closePvt(e, key) {
-      e.stopPropagation();
-      const tab = document.getElementById('tab_pvt_' + key);
-      const pane = document.getElementById('pane_pvt_' + key);
-      if (tab) tab.remove();
-      if (pane) pane.remove();
-      delete openPvts[key];
-      delete unreadPvts[key];
-      if (activeTab === 'pvt_' + key) switchTab('main');
-      renderUserList(lastUsers);
+    document.querySelectorAll('.room-box').forEach(r => r.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+
+    const box = document.getElementById('room-' + roomId);
+    if (box) { box.classList.add('active'); box.scrollTop = box.scrollHeight; }
+
+    if (roomId === 'main') {
+      const t = document.getElementById('tabMain');
+      t.classList.add('active');
+      t.classList.remove('unread');
+      t.textContent = 'Glavna soba';
+    } else {
+      const t = document.getElementById('tab-' + roomId);
+      if (t) { t.classList.add('active'); t.classList.remove('unread'); }
+      const partner = roomId.replace('pvt-', '');
+      pvtUnread.delete(partner.toLowerCase());
+      renderUsers();
     }
+  }
 
-    function handleMainTabClick() {
-      if (activeTab === 'main') {
-        toggleSidebarWidth();
-      } else {
-        switchTab('main');
-      }
+  function closePvt(e, roomId) {
+    e.stopPropagation();
+    document.getElementById('tab-' + roomId)?.remove();
+    document.getElementById('room-' + roomId)?.remove();
+    if (activeRoom === roomId) openRoom('main');
+  }
+
+  function sendMsg() {
+    const inp = document.getElementById('msgInput');
+    const text = inp.value.trim();
+    if (!text || !me) return;
+    document.getElementById('emojiPopup').classList.remove('open');
+
+    if (activeRoom === 'main') {
+      socket.emit('pubMsg', text);
+    } else {
+      const toName = activeRoom.replace('pvt-', '');
+      const target = onlineUsers.find(u => u.name.toLowerCase() === toName.toLowerCase());
+      socket.emit('pvtMsg', { toId: target?.id, toName, text });
     }
+    inp.value = '';
+  }
 
-    function toggleSidebarWidth() {
-      document.getElementById('userSidebar').classList.toggle('narrow');
-    }
+  socket.on('sys', text => {
+    const box = document.getElementById('room-main');
+    const div = document.createElement('div');
+    div.className = 'sys-msg';
+    div.textContent = text;
+    box.appendChild(div);
+    if (activeRoom === 'main') box.scrollTop = box.scrollHeight;
+  });
 
-    function switchTab(tabId) {
-      activeTab = tabId;
+  socket.on('pubMsg', data => {
+    const box = document.getElementById('room-main');
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.innerHTML = `<div class="meta"><span class="author ${data.isAdmin ? 'admin' : ''}">${escHtml(data.from)}</span> • ${data.time}</div><div>${data.html}</div>`;
+    box.appendChild(div);
+
+    if (activeRoom === 'main') {
+      box.scrollTop = box.scrollHeight;
+    } else {
       const tabMain = document.getElementById('tabMain');
-      tabMain.classList.remove('active', 'unread');
-      tabMain.textContent = 'Glavna soba';
+      tabMain.classList.add('unread');
+      tabMain.textContent = '💬 Glavna soba';
+    }
+  });
 
-      document.querySelectorAll('#pvtTabs .tab-btn').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.room-pane').forEach((p) => p.classList.remove('active'));
+  socket.on('pvtMsg', data => {
+    if (!me) return;
+    const isMine = data.fromName.toLowerCase() === me.name.toLowerCase();
+    const partner = isMine ? data.toName : data.fromName;
+    const roomId = ensurePvtRoom(partner);
+    const box = document.getElementById('room-' + roomId);
 
-      if (tabId === 'main') {
-        tabMain.classList.add('active');
-        const p = document.getElementById('pane_main');
-        p.classList.add('active');
-        scrollToBottom(p);
-      } else {
-        const key = tabId.replace('pvt_', '');
-        delete unreadPvts[key];
-        const t = document.getElementById('tab_pvt_' + key);
-        if (t) {
-          t.classList.remove('unread');
-          t.classList.add('active');
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.innerHTML = `<div class="meta"><span class="author">${escHtml(data.fromName)}</span> • ${data.time}</div><div>${data.html}</div>`;
+    box.appendChild(div);
+
+    if (activeRoom === roomId) {
+      box.scrollTop = box.scrollHeight;
+    } else if (!isMine) {
+      document.getElementById('tab-' + roomId)?.classList.add('unread');
+      pvtUnread.add(partner.toLowerCase());
+      renderUsers();
+    }
+  });
+
+  socket.on('userList', list => {
+    onlineUsers = list;
+    renderUsers();
+  });
+
+  function renderUsers() {
+    document.getElementById('userCount').textContent = `Online (${onlineUsers.length})`;
+    const ul = document.getElementById('userList');
+    ul.innerHTML = '';
+
+    onlineUsers.forEach(u => {
+      const isUnread = pvtUnread.has(u.name.toLowerCase());
+      const item = document.createElement('div');
+      item.className = 'u-item' + (isUnread ? ' pvt-unread' : '');
+
+      const row = document.createElement('div');
+      row.className = 'u-row';
+      row.innerHTML = `<span class="u-name ${u.isAdmin ? 'admin' : ''}">${escHtml(u.name)}</span>` + (isUnread ? `<span class="pvt-badge">✉ PVT</span>` : '');
+      row.onclick = () => {
+        if (me && u.name.toLowerCase() !== me.name.toLowerCase()) {
+          openRoom(ensurePvtRoom(u.name));
         }
-        const p = document.getElementById('pane_pvt_' + key);
-        if (p) {
-          p.classList.add('active');
-          scrollToBottom(p);
-        }
-        renderUserList(lastUsers);
+      };
+      item.appendChild(row);
+
+      if (me?.isAdmin && u.name.toLowerCase() !== me.name.toLowerCase()) {
+        const adm = document.createElement('div');
+        adm.className = 'adm-mini';
+        adm.innerHTML = `<button onclick="admAct('kick','${escAttr(u.name)}')">Kick</button><button class="ban" onclick="admAct('ban','${escAttr(u.name)}')">Ban</button>`;
+        item.appendChild(adm);
       }
-    }
-
-    function sendMessage() {
-      const inp = document.getElementById('msgInput');
-      const text = inp.value.trim();
-      if (!text || !me) return;
-      inp.value = '';
-      document.getElementById('emojiPopup').classList.remove('open');
-
-      if (!socket.connected) socket.connect();
-
-      if (activeTab === 'main') {
-        socket.emit('pubMsg', { text }, (res) => {
-          if (!res || !res.ok) {
-            setTimeout(() => socket.emit('pubMsg', { text }), 600);
-          }
-        });
-      } else {
-        const key = activeTab.replace('pvt_', '');
-        const target = openPvts[key];
-        if (!target) return;
-        socket.emit('pvtMsg', { toId: target.id, toName: target.name, text }, (res) => {
-          if (!res || !res.ok) {
-            setTimeout(() => socket.emit('pvtMsg', { toId: target.id, toName: target.name, text }), 600);
-          }
-        });
-      }
-    }
-
-    document.getElementById('msgInput').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') sendMessage();
+      ul.appendChild(item);
     });
+  }
 
-    let lastUsers = [];
-    socket.on('userList', (list) => {
-      lastUsers = list || [];
-      renderUserList(lastUsers);
-    });
+  function pinVideo(id) {
+    const mp = document.getElementById('miniPlayer');
+    const wrap = document.getElementById('miniFrameWrap');
+    wrap.innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+    mp.style.display = 'flex';
+  }
 
-    function renderUserList(list) {
-      document.getElementById('uCount').textContent = 'Online (' + list.length + ')';
-      const box = document.getElementById('userList');
-      const frag = document.createDocumentFragment();
+  function closeMini() {
+    document.getElementById('miniFrameWrap').innerHTML = '';
+    document.getElementById('miniPlayer').style.display = 'none';
+  }
 
-      list.forEach((u) => {
-        const key = u.name.toLowerCase();
-        if (openPvts[key]) openPvts[key].id = u.id;
+  function openAdminModal() {
+    socket.emit('getAdminData');
+    document.getElementById('adminModal').style.display = 'flex';
+  }
 
-        const row = document.createElement('div');
-        row.className = 'u-row' + (unreadPvts[key] ? ' pvt-unread' : '');
-        row.onclick = () => openPvt(u.id, u.name);
+  function admAct(type, name) {
+    socket.emit('adminAction', { type, name });
+  }
 
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'u-name' + (u.isAdmin ? ' u-admin' : '');
-        nameSpan.textContent = (unreadPvts[key] ? '✉ ' : '') + u.name;
-        row.appendChild(nameSpan);
-
-        if (me && me.isAdmin && !u.isAdmin) {
-          const acts = document.createElement('div');
-          acts.className = 'u-actions';
-
-          const kb = document.createElement('button');
-          kb.type = 'button';
-          kb.className = 'act-btn kick-btn';
-          kb.textContent = 'Kick';
-          kb.onclick = (e) => {
-            e.stopPropagation();
-            socket.emit('kickUser', u.id);
-          };
-
-          const bb = document.createElement('button');
-          bb.type = 'button';
-          bb.className = 'act-btn ban-btn';
-          bb.textContent = 'Ban';
-          bb.onclick = (e) => {
-            e.stopPropagation();
-            socket.emit('banUser', u.id);
-          };
-
-          acts.appendChild(kb);
-          acts.appendChild(bb);
-          row.appendChild(acts);
-        }
-
-        frag.appendChild(row);
+  socket.on('adminData', data => {
+    const fill = (elId, arr, actType, label) => {
+      const el = document.getElementById(elId);
+      el.innerHTML = arr.length ? '' : '<div style="font-size:12px;color:#6c7086;">Nema zapisa</div>';
+      arr.forEach(n => {
+        const r = document.createElement('div');
+        r.className = 'adm-row';
+        r.innerHTML = `<span>${escHtml(n)}</span><button onclick="admAct('${actType}','${escAttr(n)}')">${label}</button>`;
+        el.appendChild(r);
       });
+    };
+    fill('admBanned', data.banned, 'unban', 'Unban');
+    fill('admKicked', data.kicked, 'unkick', 'Unkick');
+    fill('admReg', data.registered, 'delReg', 'Obriši');
+  });
 
-      box.innerHTML = '';
-      box.appendChild(frag);
-    }
-
-    function openMiniPlayer(vid) {
-      const bar = document.getElementById('miniPlayerBar');
-      const frame = document.getElementById('miniPlayerFrame');
-      frame.src = 'https://www.youtube.com/embed/' + vid + '?autoplay=1';
-      bar.style.display = 'flex';
-    }
-
-    function closeMiniPlayer() {
-      const bar = document.getElementById('miniPlayerBar');
-      const frame = document.getElementById('miniPlayerFrame');
-      frame.src = '';
-      bar.style.display = 'none';
-    }
-
-    function openAdminModal() {
-      document.getElementById('adminModal').style.display = 'flex';
-      socket.emit('getAdminData');
-    }
-
-    socket.on('getAdminDataReq', () => socket.emit('getAdminData'));
-
-    socket.on('adminData', (d) => {
-      const kBox = document.getElementById('admKicked');
-      kBox.innerHTML = d.kicked.length ? '' : '<div style="font-size:12px;color:#6c7086;">Nema izbačenih</div>';
-      d.kicked.forEach((n) => {
-        const div = document.createElement('div');
-        div.className = 'adm-item';
-        div.innerHTML = '<span>' + escHtml(n) + '</span><button class="act-btn kick-btn" onclick="socket.emit(\'unkickUser\',\'' + escAttr(n) + '\')">Unkick</button>';
-        kBox.appendChild(div);
-      });
-
-      const bBox = document.getElementById('admBanned');
-      bBox.innerHTML = d.banned.length ? '' : '<div style="font-size:12px;color:#6c7086;">Nema baniranih</div>';
-      d.banned.forEach((b) => {
-        const div = document.createElement('div');
-        div.className = 'adm-item';
-        div.innerHTML = '<span>' + escHtml(b.name) + ' (' + escHtml(b.ip) + ')</span><button class="act-btn ban-btn" onclick="socket.emit(\'unbanIp\',\'' + escAttr(b.ip) + '\')">Unban</button>';
-        bBox.appendChild(div);
-      });
-
-      const rBox = document.getElementById('admReg');
-      rBox.innerHTML = d.registered.length ? '' : '<div style="font-size:12px;color:#6c7086;">Nema registriranih</div>';
-      d.registered.forEach((n) => {
-        const div = document.createElement('div');
-        div.className = 'adm-item';
-        div.innerHTML = '<span>' + escHtml(n) + '</span><button class="act-btn ban-btn" onclick="socket.emit(\'delReg\',\'' + escAttr(n) + '\')">Obriši</button>';
-        rBox.appendChild(div);
-      });
-    });
-
-    function escHtml(s) {
-      return String(s || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-    }
-    function escAttr(s) {
-      return String(s || '').replace(/['"\\]/g, '');
-    }
-  </script>
+  function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+  function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }
+</script>
 </body>
 </html>

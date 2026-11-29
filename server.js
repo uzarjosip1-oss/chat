@@ -1,401 +1,197 @@
 const express = require('express');
 const http = require('http');
-const path = require('path');
-const fs = require('fs');
 const { Server } = require('socket.io');
+const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
   pingInterval: 25000,
   pingTimeout: 60000,
-  perMessageDeflate: false,
-  allowEIO3: true
+  cors: { origin: '*' }
 });
 
+const PORT = process.env.PORT || 10000;
 const ADMIN_PASS = process.env.ADMIN_PASS || 'Admin1234';
-const GUEST_GRACE_MS = 35000;
-const AUTH_GRACE_MS = 60000;
 
-app.get('/ping', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  res.status(200).send('OK');
-});
+app.get('/ping', (req, res) => res.send('OK'));
 
 app.get('/', (req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  const rootFile = path.join(__dirname, 'index.html');
-  const pubFile = path.join(__dirname, 'public', 'index.html');
-  if (fs.existsSync(rootFile)) return res.sendFile(rootFile);
-  if (fs.existsSync(pubFile)) return res.sendFile(pubFile);
-  res.status(404).send('index.html nije pronaden');
+  res.setHeader('Cache-Control', 'no-store');
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
-
-app.use(express.static(__dirname, {
-  setHeaders: (res) => {
-    res.setHeader('Cache-Control', 'no-store');
-  }
-}));
 
 const users = {};
 const registered = {};
+const banned = new Set();
 const kicked = {};
-const banned = {};
-const disconnectTimers = {};
-const sessionIndex = {};
+const graceTimers = {};
 
-function esc(str) {
-  return String(str || '').replace(/[&<>"']/g, (m) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;'
-  }[m]));
-}
+const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
-function fmt(text) {
+function formatMsg(text) {
   let safe = esc(text);
-  const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s<]*&amp;)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[^\s<]*)/g;
-  safe = safe.replace(ytRegex, (match, vid) => {
-    return (
-      '<div class="yt-box">' +
-      '<div class="yt"><iframe src="https://www.youtube.com/embed/' + vid + '" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" loading="lazy" frameborder="0" allowfullscreen></iframe></div>' +
-      '<button type="button" class="yt-pin-btn" onclick="openMiniPlayer(\'' + vid + '\')">📌 Mini-player (svira i u PVT)</button>' +
-      '</div>'
-    );
-  });
-  return safe;
+  const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[^\s<]*)/g;
+  return safe.replace(ytRegex, (_, id) =>
+    `<div class="yt-box"><div class="yt-frame"><iframe src="https://www.youtube.com/embed/${id}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div><button class="yt-pin" onclick="pinVideo('${id}')">📌 Mini-player (svira i u PVT)</button></div>`
+  );
 }
 
-let listTimer = null;
 function broadcastUsers() {
-  if (listTimer) return;
-  listTimer = setTimeout(() => {
-    listTimer = null;
-    const list = Object.values(users).map((u) => ({
-      id: u.id,
-      name: u.name,
-      isAdmin: u.isAdmin,
-      isReg: u.isReg
-    }));
-    io.emit('userList', list);
-  }, 60);
+  const list = Object.values(users).map(u => ({ id: u.id, name: u.name, isAdmin: u.isAdmin }));
+  io.emit('userList', list);
 }
 
-function getIp(socket) {
-  const fwd = socket.handshake.headers['x-forwarded-for'];
-  if (fwd) return fwd.split(',')[0].trim();
-  return socket.handshake.address || 'unknown';
-}
+io.on('connection', socket => {
+  socket.on('join', (data, cb) => {
+    const reply = res => { if (typeof cb === 'function') cb(res); };
+    const mode = data?.mode || 'guest';
+    const rawName = (data?.name || '').trim();
+    const pass = (data?.pass || '').trim();
+    const token = data?.token || socket.id;
 
-function findUserByName(name) {
-  const low = name.toLowerCase();
-  return Object.values(users).find((u) => u.name.toLowerCase() === low);
-}
+    if (!rawName || rawName.length > 20) return reply({ ok: false, err: 'Nadimak mora imati 1–20 znakova.' });
+    const key = rawName.toLowerCase();
 
-function clearGrace(name) {
-  const key = name.toLowerCase();
-  if (disconnectTimers[key]) {
-    clearTimeout(disconnectTimers[key]);
-    delete disconnectTimers[key];
-  }
-}
-
-function handleJoin(socket, data, ack) {
-  try {
-    const mode = (data && data.mode) || 'guest';
-    const rawName = ((data && (data.name || data.username)) || '').trim();
-    const pass = ((data && (data.pass || data.password)) || '').trim();
-    const token = ((data && data.token) || '').trim() || ('tok_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10));
-    const ip = getIp(socket);
-
-    if (banned[ip]) {
-      const msg = 'Zabranjen vam je pristup (BAN).';
-      socket.emit('authErr', msg);
-      if (typeof ack === 'function') ack({ ok: false, err: msg });
-      return;
-    }
-
-    if (!rawName || rawName.length < 2 || rawName.length > 20) {
-      const msg = 'Nadimak mora imati između 2 i 20 znakova.';
-      socket.emit('authErr', msg);
-      if (typeof ack === 'function') ack({ ok: false, err: msg });
-      return;
-    }
-
-    const low = rawName.toLowerCase();
-
-    if (kicked[low] && kicked[low] > Date.now()) {
-      const sec = Math.ceil((kicked[low] - Date.now()) / 1000);
-      const msg = 'Izbačeni ste (Kick). Pokušajte za ' + sec + 's.';
-      socket.emit('authErr', msg);
-      if (typeof ack === 'function') ack({ ok: false, err: msg });
-      return;
-    } else if (kicked[low]) {
-      delete kicked[low];
-    }
+    if (banned.has(key)) return reply({ ok: false, err: 'Ovaj nadimak je banovan.' });
+    if (kicked[key] && Date.now() < kicked[key]) return reply({ ok: false, err: 'Privremeno si izbačen (kick). Pokušaj kasnije.' });
 
     let isAdmin = false;
-    let isReg = false;
 
     if (mode === 'admin') {
-      if (pass !== ADMIN_PASS) {
-        const msg = 'Pogrešna admin lozinka.';
-        socket.emit('authErr', msg);
-        if (typeof ack === 'function') ack({ ok: false, err: msg });
-        return;
-      }
+      if (pass !== ADMIN_PASS) return reply({ ok: false, err: 'Pogrešna admin lozinka!' });
       isAdmin = true;
-      isReg = true;
     } else if (mode === 'register') {
-      if (low === 'admin') {
-        const msg = 'Taj nadimak je rezerviran.';
-        socket.emit('authErr', msg);
-        if (typeof ack === 'function') ack({ ok: false, err: msg });
-        return;
-      }
-      if (!pass || pass.length < 3) {
-        const msg = 'Lozinka mora imati najmanje 3 znaka.';
-        socket.emit('authErr', msg);
-        if (typeof ack === 'function') ack({ ok: false, err: msg });
-        return;
-      }
-      if (registered[low]) {
-        const msg = 'Nadimak je već registriran.';
-        socket.emit('authErr', msg);
-        if (typeof ack === 'function') ack({ ok: false, err: msg });
-        return;
-      }
-      registered[low] = { name: rawName, pass };
-      isReg = true;
+      if (pass.length < 3) return reply({ ok: false, err: 'Lozinka mora imati barem 3 znaka.' });
+      if (registered[key]) return reply({ ok: false, err: 'Nadimak je već registriran.' });
+      registered[key] = { name: rawName, pass };
     } else if (mode === 'login') {
-      if (!registered[low] || registered[low].pass !== pass) {
-        const msg = 'Neispravan nadimak ili lozinka.';
-        socket.emit('authErr', msg);
-        if (typeof ack === 'function') ack({ ok: false, err: msg });
-        return;
-      }
-      isReg = true;
+      if (!registered[key] || registered[key].pass !== pass) return reply({ ok: false, err: 'Pogrešan nadimak ili lozinka.' });
     } else {
-      if (low === 'admin' || registered[low]) {
-        const msg = 'Taj nadimak je zaštićen lozinkom.';
-        socket.emit('authErr', msg);
-        if (typeof ack === 'function') ack({ ok: false, err: msg });
-        return;
-      }
+      if (registered[key]) return reply({ ok: false, err: 'Nadimak je registriran. Odaberi Prijava.' });
     }
 
-    const existing = findUserByName(rawName);
-    if (existing) {
-      if (isAdmin || isReg || disconnectTimers[low]) {
-        clearGrace(rawName);
-        const oldSock = io.sockets.sockets.get(existing.id);
-        if (oldSock && oldSock.id !== socket.id) {
-          oldSock.emit('forceLogout', 'Prijavljeni ste s drugog prozora.');
-          oldSock.disconnect(true);
+    for (const [oldId, u] of Object.entries(users)) {
+      if (u.name.toLowerCase() === key) {
+        if (graceTimers[u.token]) { clearTimeout(graceTimers[u.token]); delete graceTimers[u.token]; }
+        if (oldId !== socket.id) {
+          io.to(oldId).emit('forceLogout', 'Prijavljeni ste s drugog uređaja/prozora.');
+          delete users[oldId];
         }
-        delete users[existing.id];
-      } else {
-        const msg = 'Nadimak je trenutno zauzet.';
-        socket.emit('authErr', msg);
-        if (typeof ack === 'function') ack({ ok: false, err: msg });
-        return;
       }
     }
 
-    clearGrace(rawName);
-    users[socket.id] = {
-      id: socket.id,
-      name: rawName,
-      isAdmin,
-      isReg,
-      ip,
-      token
-    };
-    sessionIndex[token] = socket.id;
-
-    const payload = {
-      id: socket.id,
-      name: rawName,
-      isAdmin,
-      isReg,
-      token
-    };
-
-    socket.emit('joined', payload);
-    if (typeof ack === 'function') ack({ ok: true, user: payload });
-
-    io.emit('sys', esc(rawName) + ' je ušao/la u sobu.');
+    users[socket.id] = { id: socket.id, name: rawName, isAdmin, token };
+    reply({ ok: true, user: users[socket.id] });
+    io.emit('sys', `${esc(rawName)} je ušao/la u sobu.`);
     broadcastUsers();
-  } catch (e) {
-    console.error('Greška pri prijavi:', e);
-    if (typeof ack === 'function') ack({ ok: false, err: 'Greška na serveru.' });
-  }
-}
+  });
 
-io.on('connection', (socket) => {
-  socket.on('join', (data, ack) => handleJoin(socket, data, ack));
-  socket.on('auth', (data, ack) => handleJoin(socket, data, ack));
+  socket.on('resume', (data, cb) => {
+    const reply = res => { if (typeof cb === 'function') cb(res); };
+    const token = data?.token;
+    const rawName = (data?.name || '').trim();
+    if (!token || !rawName) return reply({ ok: false });
 
-  socket.on('resumeSession', (data, ack) => {
-    const token = data && data.token;
-    const name = data && data.name;
-    if (!token || !name) {
-      if (typeof ack === 'function') ack({ ok: false });
-      return;
+    if (graceTimers[token]) {
+      clearTimeout(graceTimers[token]);
+      delete graceTimers[token];
     }
-    const low = name.toLowerCase();
-    const existing = findUserByName(name);
-    if (existing && existing.token === token) {
-      clearGrace(name);
-      const oldId = existing.id;
+
+    const oldEntry = Object.entries(users).find(([, u]) => u.token === token || u.name.toLowerCase() === rawName.toLowerCase());
+    if (oldEntry) {
+      const [oldId, oldUser] = oldEntry;
       delete users[oldId];
-      existing.id = socket.id;
-      existing.ip = getIp(socket);
-      users[socket.id] = existing;
-      sessionIndex[token] = socket.id;
+      users[socket.id] = { ...oldUser, id: socket.id, token };
       broadcastUsers();
-      if (typeof ack === 'function') ack({ ok: true, id: socket.id });
-      return;
+      return reply({ ok: true, user: users[socket.id] });
     }
-    if (typeof ack === 'function') ack({ ok: false });
+    reply({ ok: false });
   });
 
-  socket.on('pubMsg', (data, ack) => {
+  socket.on('pubMsg', (text, cb) => {
     const u = users[socket.id];
-    const txt = typeof data === 'string' ? data : (data && data.text);
-    if (!u || !txt || !txt.trim()) {
-      if (typeof ack === 'function') ack({ ok: false });
-      return;
-    }
-    const clean = txt.trim().slice(0, 600);
-    io.emit('pubMsg', {
-      fromId: u.id,
-      fromName: u.name,
-      isAdmin: u.isAdmin,
-      html: fmt(clean),
-      time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
-    });
-    if (typeof ack === 'function') ack({ ok: true });
+    if (!u || !text || !text.trim()) return;
+    io.emit('pubMsg', { from: u.name, isAdmin: u.isAdmin, html: formatMsg(text.trim()), time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' }) });
+    if (typeof cb === 'function') cb({ ok: true });
   });
 
-  socket.on('pvtMsg', (data, ack) => {
+  socket.on('pvtMsg', (data, cb) => {
     const u = users[socket.id];
-    if (!u || !data || !data.text || !data.text.trim()) {
-      if (typeof ack === 'function') ack({ ok: false });
-      return;
-    }
-    let target = data.toId ? users[data.toId] : null;
-    if (!target && data.toName) {
-      target = findUserByName(data.toName);
-    }
+    if (!u || !data?.text?.trim()) return;
+    const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === (data.toName || '').toLowerCase());
     if (!target) {
-      if (typeof ack === 'function') ack({ ok: false, err: 'Korisnik nije online.' });
+      if (typeof cb === 'function') cb({ ok: false, err: 'Korisnik nije online.' });
       return;
     }
-    const clean = data.text.trim().slice(0, 600);
-    const msgObj = {
-      fromId: u.id,
-      fromName: u.name,
-      toId: target.id,
-      toName: target.name,
-      html: fmt(clean),
+    const payload = {
+      fromId: u.id, fromName: u.name,
+      toId: target.id, toName: target.name,
+      html: formatMsg(data.text.trim()),
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     };
-    io.to(target.id).emit('pvtMsg', msgObj);
-    socket.emit('pvtMsg', msgObj);
-    if (typeof ack === 'function') ack({ ok: true });
+    socket.emit('pvtMsg', payload);
+    if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
+    if (typeof cb === 'function') cb({ ok: true });
   });
 
-  socket.on('kickUser', (targetId) => {
-    const admin = users[socket.id];
-    const target = users[targetId];
-    if (!admin || !admin.isAdmin || !target || target.isAdmin) return;
-    kicked[target.name.toLowerCase()] = Date.now() + 5 * 60 * 1000;
-    clearGrace(target.name);
-    const tSock = io.sockets.sockets.get(targetId);
-    if (tSock) {
-      tSock.emit('forceLogout', 'Izbačeni ste iz sobe od strane Admina (5 min).');
-      tSock.disconnect(true);
-    }
-    delete users[targetId];
-    io.emit('sys', esc(target.name) + ' je izbačen/a (Kick).');
-    broadcastUsers();
-  });
+  socket.on('adminAction', data => {
+    const u = users[socket.id];
+    if (!u || !u.isAdmin) return;
+    const targetName = (data?.name || '').trim();
+    const key = targetName.toLowerCase();
 
-  socket.on('banUser', (targetId) => {
-    const admin = users[socket.id];
-    const target = users[targetId];
-    if (!admin || !admin.isAdmin || !target || target.isAdmin) return;
-    banned[target.ip] = { name: target.name, ip: target.ip };
-    clearGrace(target.name);
-    const tSock = io.sockets.sockets.get(targetId);
-    if (tSock) {
-      tSock.emit('forceLogout', 'Zabranjen vam je pristup (BAN).');
-      tSock.disconnect(true);
+    if (data.type === 'kick') {
+      kicked[key] = Date.now() + 5 * 60 * 1000;
+      const t = Object.values(users).find(x => x.name.toLowerCase() === key);
+      if (t) { io.to(t.id).emit('forceLogout', 'Izbačeni ste (Kick na 5 min).'); delete users[t.id]; }
+      io.emit('sys', `Admin je izbacio (kick) korisnika ${esc(targetName)}.`);
+      broadcastUsers();
+    } else if (data.type === 'unkick') {
+      delete kicked[key];
+    } else if (data.type === 'ban') {
+      banned.add(key);
+      const t = Object.values(users).find(x => x.name.toLowerCase() === key);
+      if (t) { io.to(t.id).emit('forceLogout', 'Banovani ste sa chata.'); delete users[t.id]; }
+      io.emit('sys', `Admin je banovao korisnika ${esc(targetName)}.`);
+      broadcastUsers();
+    } else if (data.type === 'unban') {
+      banned.delete(key);
+    } else if (data.type === 'delReg') {
+      delete registered[key];
     }
-    delete users[targetId];
-    io.emit('sys', esc(target.name) + ' je baniran/a (BAN).');
-    broadcastUsers();
+
+    socket.emit('adminData', {
+      banned: Array.from(banned),
+      kicked: Object.keys(kicked).filter(k => kicked[k] > Date.now()),
+      registered: Object.values(registered).map(r => r.name)
+    });
   });
 
   socket.on('getAdminData', () => {
-    const admin = users[socket.id];
-    if (!admin || !admin.isAdmin) return;
-    const now = Date.now();
-    const activeKicks = Object.entries(kicked)
-      .filter(([, exp]) => exp > now)
-      .map(([name]) => name);
+    const u = users[socket.id];
+    if (!u || !u.isAdmin) return;
     socket.emit('adminData', {
-      kicked: activeKicks,
-      banned: Object.values(banned),
-      registered: Object.keys(registered)
+      banned: Array.from(banned),
+      kicked: Object.keys(kicked).filter(k => kicked[k] > Date.now()),
+      registered: Object.values(registered).map(r => r.name)
     });
-  });
-
-  socket.on('unkickUser', (name) => {
-    const admin = users[socket.id];
-    if (!admin || !admin.isAdmin || !name) return;
-    delete kicked[name.toLowerCase()];
-    socket.emit('getAdminDataReq');
-  });
-
-  socket.on('unbanIp', (ip) => {
-    const admin = users[socket.id];
-    if (!admin || !admin.isAdmin || !ip) return;
-    delete banned[ip];
-    socket.emit('getAdminDataReq');
-  });
-
-  socket.on('delReg', (name) => {
-    const admin = users[socket.id];
-    if (!admin || !admin.isAdmin || !name) return;
-    delete registered[name.toLowerCase()];
-    socket.emit('getAdminDataReq');
   });
 
   socket.on('disconnect', () => {
     const u = users[socket.id];
     if (!u) return;
-    const grace = (u.isAdmin || u.isReg) ? AUTH_GRACE_MS : GUEST_GRACE_MS;
-    const key = u.name.toLowerCase();
-    clearGrace(u.name);
-    disconnectTimers[key] = setTimeout(() => {
-      delete disconnectTimers[key];
-      const cur = findUserByName(u.name);
-      if (cur && cur.id === u.id) {
-        delete users[cur.id];
-        io.emit('sys', esc(cur.name) + ' je napustio/la sobu.');
+    const token = u.token;
+    graceTimers[token] = setTimeout(() => {
+      const current = Object.values(users).find(x => x.token === token);
+      if (current) {
+        delete users[current.id];
+        io.emit('sys', `${esc(current.name)} je napustio/la sobu.`);
         broadcastUsers();
       }
-    }, grace);
+      delete graceTimers[token];
+    }, 45000);
   });
 });
 
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log('Balkanci Chat v4.3 server pokrenut na portu ' + PORT);
-});
+server.listen(PORT, () => console.log(`Balkanci Chat v5.0 radi na portu ${PORT}`));
