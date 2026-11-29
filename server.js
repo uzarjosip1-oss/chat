@@ -21,11 +21,11 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-const users = {};
-const registered = {};
-const banned = new Set();
-const kicked = {};
-const graceTimers = {};
+const users = {};        // socket.id -> { id, name, isAdmin, token }
+const registered = {};   // lowercaseName -> { name, pass }
+const banned = new Set(); // lowercaseName
+const kicked = {};       // lowercaseName -> timestamp
+const graceTimers = {};  // token -> timeoutId
 
 const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
@@ -83,7 +83,7 @@ io.on('connection', socket => {
 
     users[socket.id] = { id: socket.id, name: rawName, isAdmin, token };
     reply({ ok: true, user: users[socket.id] });
-    io.emit('sys', `${esc(rawName)} je ušao/la u sobu.`);
+    io.emit('sys', `${isAdmin ? '👑 ' : ''}${esc(rawName)} je ušao/la u sobu.`);
     broadcastUsers();
   });
 
@@ -112,7 +112,12 @@ io.on('connection', socket => {
   socket.on('pubMsg', (text, cb) => {
     const u = users[socket.id];
     if (!u || !text || !text.trim()) return;
-    io.emit('pubMsg', { from: u.name, isAdmin: u.isAdmin, html: formatMsg(text.trim()), time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' }) });
+    io.emit('pubMsg', {
+      from: u.name,
+      isAdmin: u.isAdmin,
+      html: formatMsg(text.trim()),
+      time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
+    });
     if (typeof cb === 'function') cb({ ok: true });
   });
 
@@ -125,7 +130,7 @@ io.on('connection', socket => {
       return;
     }
     const payload = {
-      fromId: u.id, fromName: u.name,
+      fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin,
       toId: target.id, toName: target.name,
       html: formatMsg(data.text.trim()),
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
@@ -133,6 +138,12 @@ io.on('connection', socket => {
     socket.emit('pvtMsg', payload);
     if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
     if (typeof cb === 'function') cb({ ok: true });
+  });
+
+  socket.on('clearMain', () => {
+    const u = users[socket.id];
+    if (!u || !u.isAdmin) return;
+    io.emit('mainCleared', u.name);
   });
 
   socket.on('adminAction', data => {
@@ -145,7 +156,7 @@ io.on('connection', socket => {
       kicked[key] = Date.now() + 5 * 60 * 1000;
       const t = Object.values(users).find(x => x.name.toLowerCase() === key);
       if (t) { io.to(t.id).emit('forceLogout', 'Izbačeni ste (Kick na 5 min).'); delete users[t.id]; }
-      io.emit('sys', `Admin je izbacio (kick) korisnika ${esc(targetName)}.`);
+      io.emit('sys', `👑 Admin je izbacio (kick) korisnika ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'unkick') {
       delete kicked[key];
@@ -153,7 +164,7 @@ io.on('connection', socket => {
       banned.add(key);
       const t = Object.values(users).find(x => x.name.toLowerCase() === key);
       if (t) { io.to(t.id).emit('forceLogout', 'Banovani ste sa chata.'); delete users[t.id]; }
-      io.emit('sys', `Admin je banovao korisnika ${esc(targetName)}.`);
+      io.emit('sys', `👑 Admin je banovao korisnika ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'unban') {
       banned.delete(key);
@@ -186,7 +197,7 @@ io.on('connection', socket => {
       const current = Object.values(users).find(x => x.token === token);
       if (current) {
         delete users[current.id];
-        io.emit('sys', `${esc(current.name)} je napustio/la sobu.`);
+        io.emit('sys', `${current.isAdmin ? '👑 ' : ''}${esc(current.name)} je napustio/la sobu.`);
         broadcastUsers();
       }
       delete graceTimers[token];
@@ -194,4 +205,4 @@ io.on('connection', socket => {
   });
 });
 
-server.listen(PORT, () => console.log(`Balkanci Chat v5.0 radi na portu ${PORT}`));
+server.listen(PORT, () => console.log(`Balkanci Chat v5.2 radi na portu ${PORT}`));

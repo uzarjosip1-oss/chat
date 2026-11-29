@@ -9,6 +9,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #11111b; color: #cdd6f4; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 
+    /* PRIJAVA */
     #loginScreen { position: fixed; inset: 0; background: #11111b; display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
     .login-card { background: #1e1e2e; padding: 24px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); }
     .login-card h2 { text-align: center; color: #89b4fa; margin-bottom: 6px; }
@@ -20,6 +21,7 @@
     .btn-enter { width: 100%; padding: 12px; background: #a6e3a1; color: #11111b; border: none; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; }
     #loginErr { color: #f38ba8; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
 
+    /* GLAVNI EKRAN */
     #chatScreen { display: none; flex-direction: column; height: 100dvh; }
     header { background: #181825; padding: 8px 10px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #313244; flex-shrink: 0; }
     #tabs { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; }
@@ -30,27 +32,33 @@
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.7; } }
     .tab .close-tab { font-weight: bold; opacity: 0.7; padding-left: 4px; }
     .hdr-btn { background: #45475a; color: #fff; border: none; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+    .hdr-btn.warn { background: #fab387; color: #11111b; font-weight: bold; }
     .hdr-btn.danger { background: #f38ba8; color: #11111b; font-weight: bold; }
 
+    /* MINI PLAYER */
     #miniPlayer { display: none; background: #181825; border-bottom: 1px solid #313244; padding: 6px 10px; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
     #miniPlayer iframe { width: 220px; height: 124px; border: none; border-radius: 6px; }
 
+    /* TIJELO CHATA */
     .main-area { display: flex; flex: 1; overflow: hidden; }
     .rooms-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
     .room-box { flex: 1; overflow-y: auto; padding: 12px; display: none; flex-direction: column; gap: 8px; }
     .room-box.active { display: flex; }
 
+    /* PORUKE */
     .msg { background: #1e1e2e; padding: 8px 11px; border-radius: 8px; line-height: 1.4; font-size: 14px; word-break: break-word; }
     .msg .meta { font-size: 11px; color: #a6adc8; margin-bottom: 2px; }
     .msg .author { font-weight: bold; color: #89b4fa; }
-    .msg .author.admin { color: #f38ba8; }
+    .msg .author.admin { color: #f9e2af; }
     .sys-msg { text-align: center; font-size: 12px; color: #a6adc8; font-style: italic; padding: 2px 0; }
 
+    /* KOMPAKTAN YOUTUBE NA PC-u */
     .yt-box { margin-top: 6px; width: 100%; max-width: 420px; }
     .yt-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; }
     .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
     .yt-pin { margin-top: 4px; background: #313244; color: #fab387; border: 1px solid #45475a; padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; width: 100%; }
 
+    /* LISTA KORISNIKA */
     #userSidebar { width: 200px; background: #181825; border-left: 1px solid #313244; display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s; }
     #userSidebar.narrow { width: 84px; }
     .sidebar-hdr { padding: 8px; font-size: 12px; font-weight: bold; color: #a6adc8; border-bottom: 1px solid #313244; display: flex; justify-content: space-between; align-items: center; }
@@ -60,7 +68,7 @@
     .u-item.pvt-unread { background: rgba(250, 179, 135, 0.2); border-color: #fab387; animation: pulse 1.2s infinite; }
     .u-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; overflow: hidden; }
     .u-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .u-name.admin { color: #f38ba8; font-weight: bold; }
+    .u-name.admin { color: #f9e2af; font-weight: bold; }
     .pvt-badge { background: #fab387; color: #11111b; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 4px; flex-shrink: 0; }
     .adm-mini { display: flex; gap: 4px; }
     .adm-mini button { flex: 1; font-size: 10px; padding: 2px 4px; border: none; border-radius: 4px; cursor: pointer; background: #45475a; color: #fff; }
@@ -72,20 +80,25 @@
       .yt-box { max-width: 100%; }
     }
 
+    /* SMAJLIJI I UNOS */
     .emoji-wrap { background: #181825; border-top: 1px solid #313244; padding: 6px 10px; position: relative; }
     .quick-emojis { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-height: 76px; overflow: hidden; }
     .em-btn { background: #1e1e2e; border: 1px solid #313244; border-radius: 6px; padding: 4px 7px; font-size: 17px; cursor: pointer; }
+    .em-btn:hover { background: #313244; }
     .em-more { background: #313244; color: #89b4fa; border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
-    #emojiPopup { display: none; position: absolute; bottom: 100%; left: 0; right: 0; background: #1e1e2e; border-top: 1px solid #45475a; padding: 10px; max-height: 210px; overflow-y: auto; flex-wrap: wrap; gap: 5px; z-index: 50; box-shadow: 0 -6px 20px rgba(0,0,0,0.5); }
+    #emojiPopup { display: none; position: absolute; bottom: 100%; left: 0; right: 0; background: #1e1e2e; border-top: 2px solid #45475a; padding: 10px; max-height: 250px; overflow-y: auto; flex-direction: column; gap: 8px; z-index: 50; box-shadow: 0 -6px 20px rgba(0,0,0,0.6); }
     #emojiPopup.open { display: flex; }
+    .em-cat-title { font-size: 11px; color: #fab387; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .em-grid { display: flex; flex-wrap: wrap; gap: 5px; }
 
     .input-bar { background: #181825; padding: 8px 10px; display: flex; gap: 8px; border-top: 1px solid #313244; }
     #msgInput { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #45475a; background: #11111b; color: #fff; font-size: 15px; }
     #sendBtn { background: #89b4fa; color: #11111b; border: none; padding: 0 18px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
 
+    /* ADMIN MODAL */
     #adminModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); align-items: center; justify-content: center; z-index: 200; padding: 16px; }
     .modal-box { background: #1e1e2e; padding: 20px; border-radius: 12px; width: 100%; max-width: 420px; max-height: 80vh; overflow-y: auto; }
-    .modal-box h3 { margin-bottom: 12px; color: #89b4fa; display: flex; justify-content: space-between; }
+    .modal-box h3 { margin-bottom: 12px; color: #f9e2af; display: flex; justify-content: space-between; align-items: center; }
     .adm-sec { margin-bottom: 14px; }
     .adm-sec h4 { font-size: 13px; color: #fab387; margin-bottom: 6px; }
     .adm-row { display: flex; justify-content: space-between; align-items: center; background: #181825; padding: 6px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 13px; }
@@ -94,6 +107,7 @@
 </head>
 <body>
 
+  <!-- PRIJAVA -->
   <div id="loginScreen">
     <div class="login-card">
       <h2>Balkanci Chat</h2>
@@ -111,12 +125,14 @@
     </div>
   </div>
 
+  <!-- CHAT -->
   <div id="chatScreen">
     <header>
       <div id="tabs">
         <button id="tabMain" class="tab active" onclick="openRoom('main')">Glavna soba</button>
       </div>
-      <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">Admin</button>
+      <button id="btnClearMain" class="hdr-btn warn" style="display:none;" onclick="clearMainRoom()" title="Očisti glavnu sobu">🧹 Očisti</button>
+      <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">👑 Admin</button>
       <button class="hdr-btn danger" onclick="logout()">Odjava</button>
     </header>
 
@@ -152,7 +168,10 @@
 
   <div id="adminModal">
     <div class="modal-box">
-      <h3>Admin Panel <button class="hdr-btn" onclick="document.getElementById('adminModal').style.display='none'">✕</button></h3>
+      <h3>👑 Admin Panel <button class="hdr-btn" onclick="document.getElementById('adminModal').style.display='none'">✕</button></h3>
+      <div class="adm-sec">
+        <button class="hdr-btn warn" style="width:100%;padding:8px;" onclick="clearMainRoom();document.getElementById('adminModal').style.display='none';">🧹 Očisti sve poruke u Glavnoj sobi</button>
+      </div>
       <div class="adm-sec"><h4>Banovani korisnici</h4><div id="admBanned"></div></div>
       <div class="adm-sec"><h4>Izbačeni (Kick)</h4><div id="admKicked"></div></div>
       <div class="adm-sec"><h4>Registrirani članovi</h4><div id="admReg"></div></div>
@@ -170,37 +189,109 @@
   sessionStorage.setItem('chatToken', sessionToken);
 
   const QUICK_EMOJIS = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','👎','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
-  const ALL_EMOJIS = [
-    '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙',
-    '😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥',
-    '😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓',
-    '🧐','😕','😟','🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣',
-    '😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👻','👽','🤖','❤️','🧡',
-    '💛','💚','💙','💜','🖤','🤍','💔','❣️','💕','💞','💓','💗','💖','💘','💝','👍','👎','👊','✊','🤛',
-    '🤜','🤞','✌️','🤟','🤘','👌','🤏','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤙','💪','🙏',
-    '🍻','🍺','🍷','🥂','🥃','🍸','🍹','☕','🍕','🍔','🍟','🌭','🍿','🎂','🍰','🍫','⚽','🏀','🏈','🎾',
-    '🎵','🎶','🎤','🎧','🎸','🥁','🔥','✨','🌟','💥','💯','🎉','🎊','🎈','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰'
+
+  const EMOJI_CATEGORIES = [
+    {
+      title: 'Osnovni i izrazi lica',
+      items: [
+        '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','☺️','😚',
+        '😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🫢','🫣','🤫','🤔','🫡','🤐','🤨','😐','😑','😶',
+        '🫥','😏','😒','🙄','😬','😮‍💨','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶',
+        '🥴','😵','😵‍💫','🤯','🤠','🥳','🥸','😎','🤓','🧐','😕','🫤','😟','🙁','☹️','😮','😯','😲','😳','🥺',
+        '🥹','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬',
+        '😈','👿','💀','☠️','💩','🤡','👹','👺','👻','👽','👾','🤖','😺','😸','😹','😻','😼','😽','🙀','😿','😾'
+      ]
+    },
+    {
+      title: 'Geste, ruke i ljudi',
+      items: [
+        '👋','🤚','🖐️','✋','🖖','🫱','🫲','🫳','🫴','👌','🤌','🤏','✌️','🤞','🫰','🤟','🤘','🤙','👈','👉',
+        '👆','🖕','👇','☝️','🫵','👍','👎','✊','👊','🤛','🤜','👏','🙌','🫶','👐','🤲','🤝','🙏','✍️','💅',
+        '🤳','💪','🦾','🦿','🦵','🦶','👂','🦻','👃','🧠','🫀','🫁','🦷','🦴','👀','👁️','👅','👄','🫦','💋',
+        '👶','🧒','👦','👧','🧑','👱','👨','🧔','👩','🧓','👴','👵','👮','🕵️','💂','👷','🤴','👸','🧙','🧛',
+        '🧟','🧞','🧜','🧚','👼','💃','🕺','👯','🧖','🧗','🏇','⛷️','🏂','🏌️','🏄','🚣','🏊','🏋️','🚴','🤸'
+      ]
+    },
+    {
+      title: 'Srca, ljubav i simboli',
+      items: [
+        '❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','❣️','💕','💞','💓','💗','💖','💘','💝',
+        '💟','☮️','✝️','☪️','🕉️','☸️','✡️','🔯','🕎','☯️','☦️','🛐','⛎','♈','♉','♊','♋','♌','♍','♎',
+        '♏','♐','♑','♒','♓','🆔','⚛️','🉑','☢️','☣️','📴','📳','🈶','🈚','🈸','🈺','🈷️','✴️','🆚','💮',
+        '🉐','㊙️','㊗️','🈴','🈵','🈹','🈲','🅰️','🅱️','🆎','🆑','🅾️','🆘','❌','⭕','🛑','⛔','📛','🚫','💯',
+        '💢','♨️','🚷','🚯','🚳','🚱','🔞','📵','🚭','❗','❕','❓','❔','‼️','⁉️','🔅','🔆','〽️','⚠️','🚸',
+        '🔱','⚜️','🔰','♻️','✅','🈯','💹','❇️','✳️','❎','🌐','💠','Ⓜ️','🌀','💤','🏧','🚾','♿','🅿️','🛗'
+      ]
+    },
+    {
+      title: 'Hrana, piće i zabava',
+      items: [
+        '☕','🍵','🧃','🥤','🧋','🍶','🍺','🍻','🥂','🍷','🥃','🍸','🍹','🧉','🍾','🧊','🥄','🍴','🍽️','🥣',
+        '🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥','🥝','🍅','🍆','🥑',
+        '🥦','🥬','🥒','🌶️','🫑','🌽','🥕','🫒','🧄','🧅','🥔','🍠','🥐','🥯','🍞','🥖','🥨','🧀','🥚','🍳',
+        '🧈','🥞','🧇','🥓','🥩','🍗','🍖','🦴','🌭','🍔','🍟','🍕','🫓','🥪','🥙','🧆','🌮','🌯','🫔','🥗',
+        '🥘','🫕','🥫','🍝','🍜','🍲','🍛','🍣','🍱','🥟','🦪','🍤','🍙','🍚','🍘','🍥','🥠','🥮','🍢','🍡',
+        '🍧','🍨','🍦','🥧','🧁','🍰','🎂','🍮','🍭','🍬','🍫','🍿','🍩','🍪','🌰','🥜','🍯','🎉','🎊','🎈',
+        '🎁','🎀','🎗️','🎟️','🎫','🎖️','🏆','🏅','🥇','🥈','🥉','⚽','⚾','🥎','🏀','🏐','🏈','🏉','🎾','🥏',
+        '🎳','🏏','🏑','🏒','🥍','🏓','🏸','🥊','🥋','🥅','⛳','⛸️','🎣','🤿','🎽','🎿','🛷','🥌','🎯','🎱'
+      ]
+    },
+    {
+      title: 'Glazba, priroda, putovanja i zastave',
+      items: [
+        '🎵','🎶','🎼','🎤','🎧','🎷','🪗','🎸','🎹','🎺','🎻','🪕','🥁','🪘','📻','🎬','🎮','🕹️','🎲','🧩',
+        '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐻‍❄️','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐒',
+        '🐔','🐧','🐦','🐤','🦆','🦅','🦉','🦇','🐺','🐗','🐴','🦄','🐝','🪱','🐛','🦋','🐌','🐞','🐜','🪰',
+        '🐢','🐍','🦎','🦖','🦕','🐙','🦑','🦐','🦞','🦀','🐡','🐠','🐟','🐬','🐳','🐋','🦈','🐊','🐅','🐆',
+        '🌸','💮','🏵️','🌹','🥀','🌺','🌻','🌼','🌷','🌱','🪴','🌲','🌳','🌴','🌵','🌾','🌿','☘️','🍀','🍁',
+        '🍂','🍃','☀️','🌤️','⛅','🌥️','☁️','🌦️','🌧️','⛈️','🌩️','🌨️','❄️','☃️','⛄','🌬️','💨','🌪️','🌈','☔',
+        '⚡','🔥','💧','🌊','🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🚜','🏍️','🛵',
+        '🚲','🛴','🚨','🚔','🚍','🚘','🚖','✈️','🛫','🛬','🚀','🛸','🚁','🛶','⛵','🚤','🛥️','🛳️','⛴️','🚢',
+        '👑','💎','💍','💄','🎩','🧢','🕶️','👓','⌚','📱','💻','⌨️','🖥️','🖨️','🖱️','📷','📹','🎥','📺','🔋',
+        '💡','🔦','🕯️','💸','💵','💴','💶','💷','🪙','💰','💳','💣','🧨','🪓','🔪','🗡️','⚔️','🛡️','🚬','⚰️',
+        '🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','🇽🇰','🇦🇱','🇩🇪','🇦🇹','🇨🇭','🇮🇹','🇺🇸','🇬🇧','🇫🇷','🇪🇸','🇧🇷','🇦🇷','🇯🇵','🇪🇺'
+      ]
+    }
   ];
 
   function initEmojis() {
     const qBox = document.getElementById('quickEmojis');
     const pBox = document.getElementById('emojiPopup');
+
     QUICK_EMOJIS.forEach(e => {
       const b = document.createElement('button');
-      b.className = 'em-btn'; b.textContent = e;
+      b.className = 'em-btn';
+      b.textContent = e;
       b.onclick = () => addEmoji(e);
       qBox.appendChild(b);
     });
+
     const more = document.createElement('button');
-    more.className = 'em-more'; more.textContent = '😊 Više';
+    more.className = 'em-more';
+    more.textContent = '😊 Više (450+)';
     more.onclick = () => pBox.classList.toggle('open');
     qBox.appendChild(more);
 
-    ALL_EMOJIS.forEach(e => {
-      const b = document.createElement('button');
-      b.className = 'em-btn'; b.textContent = e;
-      b.onclick = () => { addEmoji(e); pBox.classList.remove('open'); };
-      pBox.appendChild(b);
+    EMOJI_CATEGORIES.forEach(cat => {
+      const sec = document.createElement('div');
+      const title = document.createElement('div');
+      title.className = 'em-cat-title';
+      title.textContent = cat.title;
+      sec.appendChild(title);
+
+      const grid = document.createElement('div');
+      grid.className = 'em-grid';
+      cat.items.forEach(e => {
+        const b = document.createElement('button');
+        b.className = 'em-btn';
+        b.textContent = e;
+        b.onclick = () => {
+          addEmoji(e);
+        };
+        grid.appendChild(b);
+      });
+      sec.appendChild(grid);
+      pBox.appendChild(sec);
     });
   }
   initEmojis();
@@ -236,7 +327,10 @@
       sessionStorage.setItem('chatUser', JSON.stringify(me));
       document.getElementById('loginScreen').style.display = 'none';
       document.getElementById('chatScreen').style.display = 'flex';
-      if (me.isAdmin) document.getElementById('btnAdminPanel').style.display = 'inline-block';
+      if (me.isAdmin) {
+        document.getElementById('btnAdminPanel').style.display = 'inline-block';
+        document.getElementById('btnClearMain').style.display = 'inline-block';
+      }
     });
   }
 
@@ -349,6 +443,20 @@
     inp.value = '';
   }
 
+  function clearMainRoom() {
+    if (!me?.isAdmin) return;
+    socket.emit('clearMain');
+  }
+
+  socket.on('mainCleared', adminName => {
+    const box = document.getElementById('room-main');
+    box.innerHTML = '';
+    const div = document.createElement('div');
+    div.className = 'sys-msg';
+    div.textContent = `🧹 👑 ${adminName} je očistio/la glavnu sobu.`;
+    box.appendChild(div);
+  });
+
   socket.on('sys', text => {
     const box = document.getElementById('room-main');
     const div = document.createElement('div');
@@ -362,7 +470,8 @@
     const box = document.getElementById('room-main');
     const div = document.createElement('div');
     div.className = 'msg';
-    div.innerHTML = `<div class="meta"><span class="author ${data.isAdmin ? 'admin' : ''}">${escHtml(data.from)}</span> • ${data.time}</div><div>${data.html}</div>`;
+    const crown = data.isAdmin ? '👑 ' : '';
+    div.innerHTML = `<div class="meta"><span class="author ${data.isAdmin ? 'admin' : ''}">${crown}${escHtml(data.from)}</span> • ${data.time}</div><div>${data.html}</div>`;
     box.appendChild(div);
 
     if (activeRoom === 'main') {
@@ -383,7 +492,8 @@
 
     const div = document.createElement('div');
     div.className = 'msg';
-    div.innerHTML = `<div class="meta"><span class="author">${escHtml(data.fromName)}</span> • ${data.time}</div><div>${data.html}</div>`;
+    const crown = data.fromAdmin ? '👑 ' : '';
+    div.innerHTML = `<div class="meta"><span class="author ${data.fromAdmin ? 'admin' : ''}">${crown}${escHtml(data.fromName)}</span> • ${data.time}</div><div>${data.html}</div>`;
     box.appendChild(div);
 
     if (activeRoom === roomId) {
@@ -412,7 +522,8 @@
 
       const row = document.createElement('div');
       row.className = 'u-row';
-      row.innerHTML = `<span class="u-name ${u.isAdmin ? 'admin' : ''}">${escHtml(u.name)}</span>` + (isUnread ? `<span class="pvt-badge">✉ PVT</span>` : '');
+      const crown = u.isAdmin ? '👑 ' : '';
+      row.innerHTML = `<span class="u-name ${u.isAdmin ? 'admin' : ''}">${crown}${escHtml(u.name)}</span>` + (isUnread ? `<span class="pvt-badge">✉ PVT</span>` : '');
       row.onclick = () => {
         if (me && u.name.toLowerCase() !== me.name.toLowerCase()) {
           openRoom(ensurePvtRoom(u.name));
