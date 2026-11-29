@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Balkanci Chat</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+  body { background: #1e1e2e; color: #cdd6f4; height: 100vh; display: flex; flex-direction: column; }
+  #loginScreen { position: fixed; inset: 0; background: #11111b; display: flex; align-items: center; justify-content: center; z-index: 100; }
+  .card { background: #1e1e2e; padding: 24px; border-radius: 12px; width: 340px; border: 1px solid #313244; display: flex; flex-direction: column; gap: 12px; }
+  .card h2 { text-align: center; color: #cba6f7; }
+  select, input, button { padding: 10px; border-radius: 8px; border: 1px solid #45475a; background: #181825; color: #cdd6f4; font-size: 14px; }
+  button { background: #89b4fa; color: #11111b; font-weight: bold; cursor: pointer; border: none; }
+  button:hover { opacity: 0.9; }
+  .err { color: #f38ba8; font-size: 13px; text-align: center; min-height: 18px; }
+  #app { display: none; flex: 1; height: 100%; overflow: hidden; }
+  .main { flex: 1; display: flex; flex-direction: column; border-right: 1px solid #313244; }
+  .header { padding: 12px 16px; background: #181825; border-bottom: 1px solid #313244; display: flex; justify-content: space-between; align-items: center; }
+  #chatBox { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { background: #181825; padding: 8px 12px; border-radius: 8px; line-height: 1.4; word-break: break-word; }
+  .sys { color: #a6adc8; font-style: italic; font-size: 13px; padding: 4px 8px; }
+  .prv { background: #313244; border-left: 3px solid #f5c2e7; }
+  .time { font-size: 11px; color: #6c7086; margin-left: 6px; }
+  .yt { margin-top: 6px; max-width: 420px; aspect-ratio: 16/9; }
+  .yt iframe { width: 100%; height: 100%; border-radius: 8px; }
+  .inputArea { padding: 12px; background: #181825; display: flex; gap: 8px; border-top: 1px solid #313244; }
+  .inputArea input { flex: 1; }
+  .sidebar { width: 240px; background: #181825; display: flex; flex-direction: column; }
+  .sidebar h3 { padding: 12px 16px; border-bottom: 1px solid #313244; font-size: 15px; }
+  #userList { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .userItem { padding: 8px 10px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .userItem:hover { background: #313244; }
+  .badge { font-size: 10px; padding: 2px 5px; border-radius: 4px; background: #45475a; }
+  #adminPanel { display: none; position: fixed; inset: 10%; background: #181825; border: 1px solid #45475a; border-radius: 12px; padding: 20px; z-index: 50; overflow-y: auto; }
+  .adminRow { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #313244; }
+  .btnSm { padding: 4px 8px; font-size: 12px; margin-left: 4px; }
+  .btnDanger { background: #f38ba8; }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="card">
+    <h2>Balkanci Chat</h2>
+    <select id="authMode" onchange="toggleFields()">
+      <option value="guest">Gost</option>
+      <option value="login">Prijava (Član)</option>
+      <option value="register">Registracija</option>
+      <option value="admin">Admin</option>
+    </select>
+    <input id="username" placeholder="Nadimak (2-16 znakova)" maxlength="16">
+    <input id="password" type="password" placeholder="Lozinka" style="display:none">
+    <input id="adminPass" type="password" placeholder="Admin lozinka" style="display:none">
+    <button onclick="doAuth()">Uđi u chat</button>
+    <div id="authErr" class="err"></div>
+  </div>
+</div>
+
+<div id="app">
+  <div class="main">
+    <div class="header">
+      <strong>Balkanci Chat</strong>
+      <div>
+        <span id="prvTarget" style="font-size:13px; color:#f5c2e7; margin-right:10px;"></span>
+        <button id="adminBtn" class="btnSm" style="display:none" onclick="openAdmin()">Admin Panel</button>
+      </div>
+    </div>
+    <div id="chatBox"></div>
+    <div class="inputArea">
+      <input id="msgInput" placeholder="Napiši poruku..." maxlength="600" onkeydown="if(event.key==='Enter') sendMsg()">
+      <button onclick="sendMsg()">Pošalji</button>
+    </div>
+  </div>
+  <div class="sidebar">
+    <h3>Korisnici (<span id="userCount">0</span>)</h3>
+    <div id="userList"></div>
+  </div>
+</div>
+
+<div id="adminPanel">
+  <div style="display:flex; justify-content:space-between; margin-bottom:16px;">
+    <h3>Admin Panel</h3>
+    <div>
+      <button class="btnSm btnDanger" onclick="adminCmd('clear')">Očisti chat</button>
+      <button class="btnSm" onclick="document.getElementById('adminPanel').style.display='none'">Zatvori</button>
+    </div>
+  </div>
+  <div id="adminContent"></div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket = io({ transports: ['websocket', 'polling'] });
+let myId = null, isAdmin = false, prvTo = null;
+const chatBox = document.getElementById('chatBox');
+
+function toggleFields() {
+  const m = document.getElementById('authMode').value;
+  document.getElementById('password').style.display = (m === 'login' || m === 'register') ? 'block' : 'none';
+  document.getElementById('adminPass').style.display = (m === 'admin') ? 'block' : 'none';
+}
+
+function doAuth() {
+  socket.emit('auth', {
+    mode: document.getElementById('authMode').value,
+    username: document.getElementById('username').value,
+    password: document.getElementById('password').value,
+    adminPass: document.getElementById('adminPass').value
+  });
+}
+
+// KLJUČNO ZA YOUTUBE: Koristimo insertAdjacentHTML umjesto innerHTML += kako se aktivni iframe ne bi resetirao!
+function appendChat(html) {
+  const isAtBottom = chatBox.scrollHeight - chatBox.clientHeight <= chatBox.scrollTop + 60;
+  chatBox.insertAdjacentHTML('beforeend', html);
+  if (isAtBottom) chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+socket.on('authError', msg => document.getElementById('authErr').textContent = msg);
+
+socket.on('loginSuccess', data => {
+  myId = data.id;
+  isAdmin = data.isAdmin;
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  if (isAdmin) document.getElementById('adminBtn').style.display = 'inline-block';
+});
+
+socket.on('sys', text => {
+  const div = document.createElement('div');
+  div.className = 'sys';
+  div.textContent = text;
+  chatBox.appendChild(div);
+  chatBox.scrollTop = chatBox.scrollHeight;
+});
+
+socket.on('pubMsg', m => {
+  const tag = m.isAdmin ? ' [Admin]' : (m.isReg ? ' [Član]' : '');
+  appendChat(`<div class="msg"><strong style="color:${m.color}">${m.name}${tag}</strong><span class="time">${m.time}</span><div>${m.text}</div></div>`);
+});
+
+socket.on('prvMsg', p => {
+  appendChat(`<div class="msg prv"><strong>[Privatno] ${p.fromName} → ${p.toName}</strong><span class="time">${p.time}</span><div>${p.text}</div></div>`);
+});
+
+socket.on('clear', () => {
+  chatBox.innerHTML = '';
+});
+
+socket.on('kicked', reason => {
+  alert(reason);
+  location.reload();
+});
+
+socket.on('userList', list => {
+  document.getElementById('userCount').textContent = list.length;
+  const ul = document.getElementById('userList');
+  ul.innerHTML = '';
+  list.forEach(u => {
+    const div = document.createElement('div');
+    div.className = 'userItem';
+    const badge = u.isAdmin ? '<span class="badge" style="color:#f38ba8">Admin</span>' : (u.isReg ? '<span class="badge">Član</span>' : '');
+    const adminActions = (isAdmin && !u.isAdmin) ? `<span><button class="btnSm" onclick="event.stopPropagation();adminCmd('kick','${u.id}')">Kick</button><button class="btnSm btnDanger" onclick="event.stopPropagation();adminCmd('ban','${u.id}')">Ban</button></span>` : '';
+    div.innerHTML = `<span style="color:${u.color}">${u.name} ${badge}</span>${adminActions}`;
+    div.onclick = () => {
+      if (u.id === myId) return;
+      prvTo = (prvTo && prvTo.id === u.id) ? null : u;
+      document.getElementById('prvTarget').textContent = prvTo ? `Privatno za: ${prvTo.name} (klikni opet za otkazivanje)` : '';
+    };
+    ul.appendChild(div);
+  });
+});
+
+function sendMsg() {
+  const inp = document.getElementById('msgInput');
+  const m = inp.value;
+  if (!m.trim()) return;
+  if (prvTo) {
+    socket.emit('prvMsg', { to: prvTo.id, m });
+  } else {
+    socket.emit('pubMsg', m);
+  }
+  inp.value = '';
+}
+
+function openAdmin() {
+  document.getElementById('adminPanel').style.display = 'block';
+  socket.emit('getAdmin');
+}
+
+function adminCmd(act, id = null, targetIp = null, key = null) {
+  socket.emit('adminCmd', { act, id, targetIp, key });
+}
+
+socket.on('adminData', d => {
+  let html = '<h4>Banani IP-ovi</h4>';
+  d.banned.forEach(b => html += `<div class="adminRow"><span>${b.name} (${b.ip}) - ${b.time}</span><button class="btnSm" onclick="adminCmd('unban',null,'${b.ip}')">Unban</button></div>`);
+  html += '<h4 style="margin-top:12px">Kickani (10 min)</h4>';
+  d.kicked.forEach(k => html += `<div class="adminRow"><span>${k.name} (${k.ip})</span><button class="btnSm" onclick="adminCmd('unkick',null,'${k.ip}')">Ukloni zabranu</button></div>`);
+  html += '<h4 style="margin-top:12px">Registrirani članovi</h4>';
+  d.reg.forEach(r => html += `<div class="adminRow"><span>${r.name} (${r.time})</span><button class="btnSm btnDanger" onclick="adminCmd('delReg',null,null,'${r.key}')">Obriši</button></div>`);
+  document.getElementById('adminContent').innerHTML = html;
+});
+</script>
+</body>
+</html>
