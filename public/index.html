@@ -6,271 +6,84 @@
     <title>Balkanci Chat</title>
     <style>
         * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-        body { margin: 0; background: #181825; color: #cdd6f4; display: flex; height: 100dvh; overflow: hidden; }
-
-        /* LOGIN EKRAN */
-        #login-screen { position: fixed; inset: 0; background: #11111b; display: flex; align-items: center; justify-content: center; z-index: 500; padding: 15px; }
-        .login-box { background: #1e1e2e; padding: 24px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 8px 30px rgba(0,0,0,0.6); border: 1px solid #313244; }
-        .login-box h2 { margin: 0 0 15px 0; text-align: center; color: #89b4fa; font-size: 22px; }
+        body { margin: 0; background: #1e1e2e; color: #cdd6f4; display: flex; height: 100dvh; overflow: hidden; }
+        
+        /* Login ekran */
+        #login-screen { position: fixed; inset: 0; background: #11111b; display: flex; align-items: center; justify-content: center; z-index: 200; padding: 15px; }
+        .login-box { background: #1e1e2e; padding: 25px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 8px 25px rgba(0,0,0,0.6); border: 1px solid #313244; }
+        .login-box h2 { margin-top: 0; text-align: center; color: #89b4fa; }
         .auth-tabs { display: flex; margin-bottom: 15px; border-bottom: 1px solid #313244; }
-        .auth-tab { flex: 1; text-align: center; padding: 9px 4px; cursor: pointer; font-size: 13px; color: #a6adc8; border-bottom: 2px solid transparent; transition: 0.2s; }
+        .auth-tab { flex: 1; text-align: center; padding: 10px 5px; cursor: pointer; font-size: 13px; color: #a6adc8; border-bottom: 2px solid transparent; }
         .auth-tab.active { color: #89b4fa; border-bottom: 2px solid #89b4fa; font-weight: bold; }
-        .login-box input { width: 100%; padding: 12px; margin: 7px 0; border-radius: 6px; border: 1px solid #45475a; background: #313244; color: white; font-size: 16px; outline: none; }
-        .login-box input:focus { border-color: #89b4fa; }
+        .login-box input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 6px; border: 1px solid #45475a; background: #313244; color: white; font-size: 15px; }
         .login-box button { width: 100%; padding: 12px; margin-top: 10px; background: #89b4fa; color: #11111b; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; font-size: 15px; }
-        .login-box button:active { transform: scale(0.98); }
-        #auth-error { color: #f38ba8; font-size: 13px; text-align: center; margin-top: 10px; min-height: 18px; }
-        #conn-status { font-size: 11px; text-align: center; color: #a6e3a1; margin-bottom: 8px; }
-
-        /* STALNI BOČNI STUPAC S KORISNICIMA (UVIJEK VIDLJIV I NA MOBU I NA PC-U) */
-        #sidebar {
-            width: 240px;
-            min-width: 240px;
-            background: #11111b;
-            border-right: 1px solid #313244;
-            display: flex;
-            flex-direction: column;
-            height: 100dvh;
-        }
-        #sidebar-header {
-            padding: 12px;
-            background: #181825;
-            border-bottom: 1px solid #313244;
-            font-weight: bold;
-            font-size: 14px;
-            color: #a6e3a1;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-        #clear-btn {
-            background: #f38ba8;
-            color: #11111b;
-            border: none;
-            padding: 7px;
-            margin: 8px;
-            border-radius: 5px;
-            cursor: pointer;
-            display: none;
-            font-weight: bold;
-            font-size: 12px;
-        }
-        #user-list {
-            flex: 1;
-            overflow-y: auto;
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-        .user-item {
-            padding: 10px 12px;
-            border-bottom: 1px solid #1e1e2e;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            cursor: pointer;
-            transition: background 0.15s;
-        }
-        .user-item:hover { background: #1e1e2e; }
-        .user-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-        .user-name { font-weight: 600; font-size: 14px; word-break: break-word; }
-        .badge-admin { background: #ff4d6d; color: #fff; font-size: 9px; padding: 2px 5px; border-radius: 3px; font-weight: bold; }
-        .badge-reg { color: #a6e3a1; font-size: 12px; font-weight: bold; }
-        .admin-controls { display: flex; gap: 4px; margin-top: 2px; }
-        .admin-controls button {
-            background: #f38ba8;
-            border: none;
-            color: #11111b;
-            font-size: 10px;
-            font-weight: bold;
-            padding: 3px 6px;
-            border-radius: 3px;
-            cursor: pointer;
-        }
-
-        /* GLAVNO PODRUČJE ZA PORUKE */
-        #main-chat {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-            height: 100dvh;
-            background: #1e1e2e;
-        }
-        #tabs {
-            display: flex;
-            background: #11111b;
-            border-bottom: 1px solid #313244;
-            overflow-x: auto;
-            scrollbar-width: none;
-        }
-        #tabs::-webkit-scrollbar { display: none; }
-        .tab {
-            padding: 11px 14px;
-            cursor: pointer;
-            border-right: 1px solid #313244;
-            background: #181825;
-            user-select: none;
-            white-space: nowrap;
-            font-size: 13px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .tab.active { background: #1e1e2e; border-top: 2px solid #89b4fa; font-weight: bold; color: #fff; }
+        .login-box button:hover { background: #74c7ec; }
+        #auth-error { color: #f38ba8; font-size: 13px; text-align: center; margin-top: 8px; min-height: 18px; }
+        
+        /* Lijevi stupac s korisnicima (uvijek vidljiv sa strane, jedno ispod drugog) */
+        #sidebar { width: 220px; background: #181825; border-right: 1px solid #313244; display: flex; flex-direction: column; flex-shrink: 0; }
+        #sidebar-header { padding: 12px 15px; background: #11111b; font-size: 14px; font-weight: bold; border-bottom: 1px solid #313244; color: #89b4fa; }
+        #clear-btn { background: #f38ba8; color: #11111b; border: none; padding: 8px; margin: 8px; border-radius: 6px; cursor: pointer; display: none; font-weight: bold; font-size: 12px; }
+        #user-list { flex: 1; overflow-y: auto; list-style: none; padding: 0; margin: 0; }
+        .user-item { padding: 10px 12px; border-bottom: 1px solid #242436; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
+        .user-item:hover { background: #313244; }
+        .user-info { display: flex; align-items: center; gap: 4px; font-size: 14px; overflow: hidden; }
+        .user-name-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .admin-tag { background: #f38ba8; color: #11111b; font-size: 9px; padding: 2px 4px; border-radius: 3px; font-weight: 800; flex-shrink: 0; }
+        .reg-badge { color: #a6e3a1; font-size: 11px; flex-shrink: 0; }
+        .admin-controls { display: flex; gap: 4px; }
+        .admin-controls button { background: #f38ba8; border: none; color: #11111b; font-size: 10px; font-weight: bold; padding: 3px 6px; border-radius: 3px; cursor: pointer; }
+        
+        /* Glavni chat dio */
+        #main-chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+        #tabs { display: flex; background: #11111b; border-bottom: 1px solid #313244; overflow-x: auto; flex-shrink: 0; }
+        .tab { padding: 11px 16px; cursor: pointer; border-right: 1px solid #313244; background: #181825; user-select: none; white-space: nowrap; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+        .tab.active { background: #1e1e2e; border-top: 2px solid #89b4fa; font-weight: bold; color: #89b4fa; }
         .tab.unread { background: #f38ba8; color: #11111b; font-weight: bold; }
-        .close-tab { font-size: 12px; opacity: 0.7; padding: 0 3px; }
-        .close-tab:hover { opacity: 1; color: #f38ba8; }
-
-        #messages {
-            flex: 1;
-            padding: 12px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-        .msg {
-            background: #313244;
-            padding: 8px 11px;
-            border-radius: 10px;
-            max-width: 85%;
-            word-wrap: break-word;
-            font-size: 14px;
-            line-height: 1.4;
-        }
-        .msg.mine { background: #45475a; align-self: flex-end; }
-        .msg-header { font-size: 11px; margin-bottom: 3px; display: flex; align-items: center; gap: 5px; }
+        .close-tab { font-size: 15px; opacity: 0.7; margin-left: 4px; }
+        .close-tab:hover { opacity: 1; }
+        
+        /* Poruke - sve ravno uz lijevu stranu */
+        #messages { flex: 1; padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+        .msg { background: #313244; padding: 9px 13px; border-radius: 8px; max-width: 92%; width: fit-content; word-wrap: break-word; line-height: 1.4; font-size: 14px; align-self: flex-start; border-left: 3px solid transparent; }
+        .msg.mine { background: #383a4e; border-left: 3px solid #89b4fa; }
+        .msg-header { font-size: 12px; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
         .msg-time { color: #a6adc8; font-size: 10px; }
-        .sys-msg { text-align: center; color: #a6adc8; font-size: 11px; font-style: italic; margin: 2px 0; }
-
-        /* RESPONZIVNI YOUTUBE PLAYER */
-        .yt-wrap {
-            position: relative;
-            width: 100%;
-            max-width: 320px;
-            aspect-ratio: 16 / 9;
-            margin-top: 6px;
-            border-radius: 6px;
-            overflow: hidden;
-            background: #000;
-        }
-        .yt-wrap iframe {
-            position: absolute;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            border: 0;
-        }
-
-        /* SMAJLIJI */
-        #emoji-picker {
-            display: none;
-            background: #181825;
-            border-top: 1px solid #313244;
-            padding: 8px;
-            max-height: 140px;
-            overflow-y: auto;
-            grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
-            gap: 4px;
-            text-align: center;
-            font-size: 20px;
-        }
-        #emoji-picker.open { display: grid; }
-        .emoji-item { cursor: pointer; padding: 3px; border-radius: 4px; user-select: none; }
+        .sys-msg { align-self: center; text-align: center; color: #a6adc8; font-size: 12px; font-style: italic; background: rgba(49, 50, 68, 0.5); padding: 4px 12px; border-radius: 12px; }
+        
+        /* Responzivni YouTube video */
+        .yt-wrapper { margin-top: 8px; position: relative; width: 100%; max-width: 360px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; }
+        .yt-wrapper iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+        
+        /* Smajliji */
+        #emoji-picker { display: none; background: #181825; border-top: 1px solid #313244; padding: 10px; max-height: 140px; overflow-y: auto; flex-wrap: wrap; gap: 6px; }
+        #emoji-picker.open { display: flex; }
+        .emoji-item { font-size: 21px; cursor: pointer; padding: 3px; border-radius: 5px; user-select: none; }
         .emoji-item:hover { background: #313244; }
+        
+        /* Donja traka za unos */
+        #input-area { display: flex; padding: 8px; background: #11111b; gap: 6px; align-items: center; border-top: 1px solid #313244; flex-shrink: 0; }
+        #emoji-toggle { background: #313244; border: none; font-size: 19px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+        #msg-input { flex: 1; padding: 10px; border-radius: 6px; border: 1px solid #45475a; background: #313244; color: white; font-size: 15px; min-width: 0; }
+        #send-btn { padding: 10px 14px; background: #a6e3a1; color: #11111b; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; flex-shrink: 0; }
 
-        /* INPUT TRAKA */
-        #input-area {
-            display: flex;
-            padding: 8px;
-            background: #11111b;
-            gap: 6px;
-            align-items: center;
-            border-top: 1px solid #313244;
-        }
-        #emoji-toggle {
-            background: #313244;
-            border: none;
-            font-size: 18px;
-            padding: 8px 10px;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-        #msg-input {
-            flex: 1;
-            min-width: 0;
-            padding: 10px;
-            border-radius: 6px;
-            border: 1px solid #45475a;
-            background: #313244;
-            color: white;
-            font-size: 15px;
-            outline: none;
-        }
-        #send-btn {
-            padding: 10px 14px;
-            background: #a6e3a1;
-            color: #11111b;
-            font-weight: bold;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
-        }
-
-        /* PRILAGODBA ZA MOBITELE: STALNI LIJEVI STUPAC BEZ KLIKANJA */
-        @media (max-width: 650px) {
-            #sidebar {
-                width: 112px;
-                min-width: 112px;
-            }
-            #sidebar-header {
-                padding: 10px 6px;
-                font-size: 12px;
-            }
-            #clear-btn {
-                margin: 5px;
-                padding: 5px;
-                font-size: 10px;
-            }
-            .user-item {
-                padding: 8px 6px;
-            }
-            .user-name {
-                font-size: 12px;
-            }
-            .badge-admin {
-                font-size: 8px;
-                padding: 1px 3px;
-            }
-            .admin-controls button {
-                padding: 2px 4px;
-                font-size: 9px;
-            }
-            #messages {
-                padding: 8px;
-            }
-            .msg {
-                max-width: 94%;
-                padding: 7px 9px;
-                font-size: 13px;
-            }
-            #input-area {
-                padding: 6px;
-                gap: 4px;
-            }
-            #emoji-toggle {
-                padding: 8px;
-                font-size: 16px;
-            }
-            #msg-input {
-                padding: 8px;
-                font-size: 14px;
-            }
-            #send-btn {
-                padding: 8px 10px;
-                font-size: 13px;
-            }
+        /* Prilagodba za mobitel (stupac korisnika ostaje stalno lijevo!) */
+        @media (max-width: 768px) {
+            #sidebar { width: 112px; }
+            #sidebar-header { padding: 10px 8px; font-size: 12px; }
+            #clear-btn { padding: 6px 4px; margin: 6px; font-size: 10px; }
+            .user-item { padding: 8px; }
+            .user-info { font-size: 12px; }
+            .admin-tag { font-size: 8px; padding: 1px 3px; }
+            .admin-controls button { font-size: 9px; padding: 2px 4px; }
+            .tab { padding: 9px 10px; font-size: 12px; }
+            #messages { padding: 8px; gap: 6px; }
+            .msg { max-width: 98%; padding: 7px 10px; font-size: 13px; }
+            .yt-wrapper { max-width: 220px; }
+            #input-area { padding: 6px; gap: 4px; }
+            #emoji-toggle { padding: 7px 8px; font-size: 17px; }
+            #msg-input { padding: 8px; font-size: 14px; }
+            #send-btn { padding: 8px 10px; font-size: 13px; }
         }
     </style>
 </head>
@@ -279,157 +92,128 @@
 <div id="login-screen">
     <div class="login-box">
         <h2>Balkanci Chat</h2>
-        <div id="conn-status">Spajanje na server...</div>
         <div class="auth-tabs">
-            <div class="auth-tab active" onclick="setAuthMode('guest', this)">Gost</div>
-            <div class="auth-tab" onclick="setAuthMode('login', this)">Prijava</div>
-            <div class="auth-tab" onclick="setAuthMode('register', this)">Registracija</div>
-            <div class="auth-tab" onclick="setAuthMode('admin', this)">Admin</div>
+            <div class="auth-tab active" onclick="setAuthMode('guest')">Gost</div>
+            <div class="auth-tab" onclick="setAuthMode('login')">Prijava</div>
+            <div class="auth-tab" onclick="setAuthMode('register')">Registracija</div>
+            <div class="auth-tab" onclick="setAuthMode('admin')">Admin</div>
         </div>
-        <form id="auth-form" onsubmit="event.preventDefault(); submitAuth();">
-            <input type="text" id="auth-username" placeholder="Unesite nadimak..." maxlength="18" autocomplete="off">
-            <input type="password" id="auth-password" placeholder="Lozinka..." style="display:none;">
-            <button type="submit" id="auth-submit-btn">Uđi kao gost</button>
-        </form>
+        
+        <input type="text" id="username" placeholder="Unesi nadimak..." maxlength="20" onkeypress="if(event.key==='Enter') submitAuth()">
+        <input type="password" id="password" placeholder="Lozinka..." style="display:none;" onkeypress="if(event.key==='Enter') submitAuth()">
+        
+        <button id="auth-btn" onclick="submitAuth()">Uđi kao gost</button>
         <div id="auth-error"></div>
     </div>
 </div>
 
-<!-- UVIJEK VIDLJIVI LIJEVI STUPAC S KORISNICIMA -->
+<!-- Stalni lijevi stupac s korisnicima (vidljiv i na PC-u i na mobitelu) -->
 <div id="sidebar">
-    <div id="sidebar-header">
-        <span>Online (<span id="user-count">0</span>)</span>
-    </div>
+    <div id="sidebar-header">Online (<span id="user-count">0</span>)</div>
     <button id="clear-btn" onclick="adminCmd('clear')">Očisti sobu</button>
     <ul id="user-list"></ul>
 </div>
 
-<!-- GLAVNI CHAT PROZOR -->
 <div id="main-chat">
     <div id="tabs">
         <div class="tab active" id="tab-public" onclick="switchTab('public')">💬 Glavna soba</div>
     </div>
+    
     <div id="messages"></div>
+    
     <div id="emoji-picker"></div>
+    
     <div id="input-area">
-        <button type="button" id="emoji-toggle" onclick="toggleEmojis()">😀</button>
-        <input type="text" id="msg-input" placeholder="Poruka ili YouTube link..." autocomplete="off" onkeypress="if(event.key==='Enter') sendMsg()">
-        <button type="button" id="send-btn" onclick="sendMsg()">Šalji</button>
+        <button id="emoji-toggle" onclick="toggleEmojis()">😀</button>
+        <input type="text" id="msg-input" placeholder="Poruka ili YouTube link..." onkeypress="if(event.key==='Enter') sendMsg()">
+        <button id="send-btn" onclick="sendMsg()">Pošalji</button>
     </div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-    const socket = io({
-        transports: ['websocket', 'polling']
-    });
-
+    const socket = io({ transports: ['websocket', 'polling'] });
     let authMode = 'guest';
     let myId = null;
     let isAdmin = false;
     let currentTab = 'public';
     const chatHistory = { public: [] };
 
-    const EMOJIS = [
-        '😀','😂','🤣','😊','😍','🥰','😘','😎','🤩','🥳',
-        '😏','😒','😞','😔','😢','😭','😤','😠','😡','🤬',
-        '🤯','😳','🥵','🥶','😱','😨','🤔','🤫','🤭','🥱',
-        '😴','🤤','🤮','🤧','😇','🤠','🤡','😈','👻','💀',
-        '👍','👎','👏','🙌','🤝','🙏','💪','✌️','🤞','🤟',
-        '❤️','🧡','💛','💚','💙','💜','🖤','💔','❣️','💯',
-        '🔥','✨','🎉','🎊','🎵','🎶','🍻','🥂','☕','⚽',
-        '🚗','🚀','💰','👑','⚡','☀️','🌙','⭐','🌈','❌'
+    const emojis = [
+        '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙',
+        '😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥',
+        '😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓',
+        '😕','😟','🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞',
+        '👍','👎','👏','🙌','👐','🤲','🤝','🙏','✌️','🤞','🤟','🤘','👌','👈','👉','👆','👇','✋','👋','💪',
+        '❤️','🧡','💛','💚','💙','💜','🖤','💔','❣️','💕','💞','💓','💗','💖','💘','💝','🔥','✨','🎉','💯'
     ];
 
     const picker = document.getElementById('emoji-picker');
-    EMOJIS.forEach(e => {
+    emojis.forEach(e => {
         const span = document.createElement('span');
         span.className = 'emoji-item';
-        span.textContent = e;
+        span.innerText = e;
         span.onclick = () => {
-            const inp = document.getElementById('msg-input');
-            inp.value += e;
-            inp.focus();
+            const input = document.getElementById('msg-input');
+            input.value += e;
+            input.focus();
         };
         picker.appendChild(span);
-    });
-
-    socket.on('connect', () => {
-        const st = document.getElementById('conn-status');
-        st.textContent = '● Povezano i spremno';
-        st.style.color = '#a6e3a1';
-    });
-
-    socket.on('disconnect', () => {
-        const st = document.getElementById('conn-status');
-        st.textContent = '○ Ponovno spajanje...';
-        st.style.color = '#f38ba8';
     });
 
     function toggleEmojis() {
         picker.classList.toggle('open');
     }
 
-    function setAuthMode(mode, el) {
+    function setAuthMode(mode) {
         authMode = mode;
-        document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
-        el.classList.add('active');
-        document.getElementById('auth-error').textContent = '';
-
-        const passInput = document.getElementById('auth-password');
-        const btn = document.getElementById('auth-submit-btn');
+        document.querySelectorAll('.auth-tab').forEach((t, i) => {
+            const modes = ['guest', 'login', 'register', 'admin'];
+            t.classList.toggle('active', modes[i] === mode);
+        });
+        
+        const passInput = document.getElementById('password');
+        const btn = document.getElementById('auth-btn');
+        document.getElementById('auth-error').innerText = '';
 
         if (mode === 'guest') {
             passInput.style.display = 'none';
-            btn.textContent = 'Uđi kao gost';
+            btn.innerText = 'Uđi kao gost';
         } else if (mode === 'login') {
             passInput.style.display = 'block';
-            passInput.placeholder = 'Vaša lozinka...';
-            btn.textContent = 'Prijavi se';
+            passInput.placeholder = 'Tvoja lozinka...';
+            btn.innerText = 'Prijavi se';
         } else if (mode === 'register') {
             passInput.style.display = 'block';
-            passInput.placeholder = 'Odaberite lozinku (min. 3 znaka)...';
-            btn.textContent = 'Registriraj se i uđi';
+            passInput.placeholder = 'Odaberi novu lozinku...';
+            btn.innerText = 'Registriraj se i uđi';
         } else if (mode === 'admin') {
             passInput.style.display = 'block';
-            passInput.placeholder = 'Admin lozinka...';
-            btn.textContent = 'Admin ulaz';
+            passInput.placeholder = 'Admin tajna lozinka...';
+            btn.innerText = 'Ulaz za Admina';
         }
     }
 
     function submitAuth() {
-        const username = document.getElementById('auth-username').value.trim();
-        const password = document.getElementById('auth-password').value.trim();
-        document.getElementById('auth-error').textContent = '';
-
-        if (!socket.connected) {
-            document.getElementById('auth-error').textContent = 'Spajanje sa serverom u tijeku, pokušajte ponovno za sekundu...';
-            socket.connect();
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+        if (!username) {
+            document.getElementById('auth-error').innerText = 'Unesi nadimak!';
             return;
         }
-
-        if (authMode === 'guest') {
-            socket.emit('joinGuest', { username });
-        } else if (authMode === 'login') {
-            socket.emit('loginUser', { username, password });
-        } else if (authMode === 'register') {
-            socket.emit('registerUser', { username, password });
-        } else if (authMode === 'admin') {
-            socket.emit('loginAdmin', { username, adminPass: password });
-        }
+        document.getElementById('auth-error').innerText = 'Spajanje...';
+        socket.emit('auth', { mode: authMode, username, password });
     }
 
     socket.on('authError', (msg) => {
-        document.getElementById('auth-error').textContent = msg;
+        document.getElementById('auth-error').innerText = msg;
     });
 
     socket.on('loginSuccess', (data) => {
         myId = data.id;
         isAdmin = data.isAdmin;
         document.getElementById('login-screen').style.display = 'none';
-        if (isAdmin) {
-            document.getElementById('clear-btn').style.display = 'block';
-        }
+        if (isAdmin) document.getElementById('clear-btn').style.display = 'block';
     });
 
     socket.on('kicked', (reason) => {
@@ -438,20 +222,22 @@
     });
 
     socket.on('userList', (users) => {
-        document.getElementById('user-count').textContent = users.length;
+        document.getElementById('user-count').innerText = users.length;
         const list = document.getElementById('user-list');
         list.innerHTML = '';
+
+        users.sort((a, b) => (b.isAdmin - a.isAdmin));
 
         users.forEach(u => {
             const li = document.createElement('li');
             li.className = 'user-item';
-
-            let badges = '';
-            if (u.isAdmin) badges += '<span class="badge-admin">ADMIN</span>';
-            else if (u.isRegistered) badges += '<span class="badge-reg">✓</span>';
+            
+            let badgeHtml = '';
+            if (u.isAdmin) badgeHtml = '<span class="admin-tag">ADMIN</span>';
+            else if (u.isRegistered) badgeHtml = '<span class="reg-badge" title="Registriran">✓</span>';
 
             let adminHtml = '';
-            if (isAdmin && u.id !== myId && !u.isAdmin) {
+            if (isAdmin && u.id !== myId) {
                 adminHtml = `<div class="admin-controls">
                     <button onclick="event.stopPropagation(); adminCmd('kick', '${u.id}')">Kick</button>
                     <button onclick="event.stopPropagation(); adminCmd('ban', '${u.id}')">Ban</button>
@@ -459,39 +245,39 @@
             }
 
             li.innerHTML = `
-                <div class="user-row">
-                    <span class="user-name" style="color:${u.color}">${u.name}</span>
-                    ${badges}
+                <div class="user-info">
+                    <span class="user-name-text" style="color:${u.color}; font-weight:${u.isAdmin ? 'bold' : 'normal'}">${u.name}</span>
+                    ${badgeHtml}
                 </div>
                 ${adminHtml}
             `;
 
             if (u.id !== myId) {
-                li.onclick = () => openPrivateTab(u.id, u.name, u.color);
+                li.onclick = () => openPrivateTab(u.id, u.name);
             }
             list.appendChild(li);
         });
     });
 
-    function openPrivateTab(userId, userName, userColor) {
+    function openPrivateTab(userId, userName) {
         if (!chatHistory[userId]) {
             chatHistory[userId] = [];
             const tab = document.createElement('div');
             tab.className = 'tab';
             tab.id = 'tab-' + userId;
-            tab.innerHTML = `<span style="color:${userColor}">PVR: ${userName}</span> <span class="close-tab" onclick="closePrivateTab(event, '${userId}')">✕</span>`;
+            tab.innerHTML = `<span>🔒 ${userName}</span> <span class="close-tab" onclick="closeTab(event, '${userId}')">×</span>`;
             tab.onclick = () => switchTab(userId);
             document.getElementById('tabs').appendChild(tab);
         }
         switchTab(userId);
     }
 
-    function closePrivateTab(e, userId) {
+    function closeTab(e, tabId) {
         e.stopPropagation();
-        delete chatHistory[userId];
-        const tab = document.getElementById('tab-' + userId);
+        delete chatHistory[tabId];
+        const tab = document.getElementById('tab-' + tabId);
         if (tab) tab.remove();
-        if (currentTab === userId) switchTab('public');
+        if (currentTab === tabId) switchTab('public');
     }
 
     function switchTab(tabId) {
@@ -521,7 +307,7 @@
 
     socket.on('publicMsg', (data) => {
         const isMine = data.senderId === myId;
-        let badge = data.isAdmin ? '<span class="badge-admin">ADMIN</span>' : (data.isRegistered ? '<span class="badge-reg">✓</span>' : '');
+        const badge = data.isAdmin ? '<span class="admin-tag">ADMIN</span>' : '';
         const html = `<div class="msg ${isMine ? 'mine' : ''}">
             <div class="msg-header">
                 <strong style="color:${data.color}">${data.senderName}</strong> ${badge}
@@ -538,21 +324,20 @@
         const isMine = data.fromId === myId;
         const partnerId = isMine ? data.toId : data.fromId;
         const partnerName = isMine ? data.toName : data.fromName;
-        const partnerColor = isMine ? '#89b4fa' : data.fromColor;
 
         if (!chatHistory[partnerId]) {
             chatHistory[partnerId] = [];
             const tab = document.createElement('div');
             tab.className = 'tab';
             tab.id = 'tab-' + partnerId;
-            tab.innerHTML = `<span style="color:${partnerColor}">PVR: ${partnerName}</span> <span class="close-tab" onclick="closePrivateTab(event, '${partnerId}')">✕</span>`;
+            tab.innerHTML = `<span>🔒 ${partnerName}</span> <span class="close-tab" onclick="closeTab(event, '${partnerId}')">×</span>`;
             tab.onclick = () => switchTab(partnerId);
             document.getElementById('tabs').appendChild(tab);
         }
 
         const html = `<div class="msg ${isMine ? 'mine' : ''}">
             <div class="msg-header">
-                <strong style="color:${data.fromColor}">${data.fromName}</strong>
+                <strong style="color:${data.color}">${data.fromName}</strong>
                 <span class="msg-time">${data.time}</span>
             </div>
             <div>${data.text}</div>
@@ -575,7 +360,7 @@
 
     function renderMessages() {
         const box = document.getElementById('messages');
-        box.innerHTML = (chatHistory[currentTab] || []).join('');
+        box.innerHTML = chatHistory[currentTab].join('');
         box.scrollTop = box.scrollHeight;
     }
 
