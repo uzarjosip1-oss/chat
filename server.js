@@ -33,19 +33,43 @@ const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': 
 
 function formatMsg(text, msgId) {
   let safe = esc(text);
+  const placeholders = [];
+  const hold = html => {
+    const idx = placeholders.length;
+    placeholders.push(html);
+    return `\x00PH${idx}\x00`;
+  };
 
+  // 1. YouTube poveznice
   const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[^\s<]*)/g;
   safe = safe.replace(ytRegex, (_, id) =>
-    `<div class="yt-box"><div class="yt-frame"><iframe src="https://www.youtube.com/embed/${id}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div><button class="yt-pin" onclick="pinVideo('${id}')">📌 Mini-player (svira i u PVT)</button></div>`
+    hold(`<div class="yt-box"><div class="yt-frame"><iframe src="https://www.youtube.com/embed/${id}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div><button class="yt-pin" onclick="pinVideo('${id}')">📌 Mini-player (svira i u PVT)</button></div>`)
   );
 
+  // 2. Direktne slike preko linka
   const imgRegex = /(https?:\/\/[^\s<]+?\.(?:jpg|jpeg|png|gif|webp)(?:\?[^\s<]*)?)/gi;
-  safe = safe.replace(imgRegex, url =>
-    `<div class="img-wrap" data-msgid="${msgId}"><img src="${url}" class="chat-img" onclick="openLightbox(this.src)" loading="lazy" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`
+  safe = safe.replace(imgRegex, (_, url) =>
+    hold(`<div class="img-wrap" data-msgid="${msgId}"><img src="${url}" class="chat-img" onclick="openLightbox(this.src)" loading="lazy" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`)
   );
 
+  // 3. Ostale web poveznice -> klikabilne u novom tabu
+  const urlRegex = /((?:https?:\/\/|www\.)[^\s<\x00]+)/gi;
+  safe = safe.replace(urlRegex, rawUrl => {
+    let cleanUrl = rawUrl;
+    let suffix = '';
+    while (/[.,!?;:)]$/.test(cleanUrl)) {
+      suffix = cleanUrl.slice(-1) + suffix;
+      cleanUrl = cleanUrl.slice(0, -1);
+    }
+    const href = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : 'https://' + cleanUrl;
+    return hold(`<a href="${href}" target="_blank" rel="noopener noreferrer" class="chat-link">${cleanUrl}</a>`) + suffix;
+  });
+
+  // 4. @spominjanje korisnika
   safe = safe.replace(/(^|\s)(@[a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g, '$1<span class="mention-tag">$2</span>');
 
+  // Vraćanje HTML blokova
+  safe = safe.replace(/\x00PH(\d+)\x00/g, (_, idx) => placeholders[Number(idx)] || '');
   return safe;
 }
 
@@ -71,7 +95,7 @@ io.on('connection', socket => {
     const key = rawName.toLowerCase();
 
     if (banned.has(key)) return reply({ ok: false, err: 'Ovaj nadimak je banovan.' });
-    if (kicked[key] && Date.now() < kicked[key]) return reply({ ok: false, err: 'Privremeno si izbačen (kick). Pokušaj kasnije.' });
+    if (kicked[key] && Date.now() < kicked[key]) return reply({ ok: false, err: 'Privremeno si izbačen (kick).' });
 
     let isAdmin = false;
     if (mode === 'admin') {
@@ -125,7 +149,7 @@ io.on('connection', socket => {
     reply({ ok: false });
   });
 
-  socket.on('pubMsg', (text, cb) => {
+  socket.on('pubMsg', text => {
     const u = users[socket.id];
     if (!u || !text || !text.trim()) return;
     const key = u.name.toLowerCase();
@@ -139,19 +163,15 @@ io.on('connection', socket => {
       html: formatMsg(text.trim(), msgId),
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     });
-    if (typeof cb === 'function') cb({ ok: true });
   });
 
-  socket.on('pvtMsg', (data, cb) => {
+  socket.on('pvtMsg', data => {
     const u = users[socket.id];
     if (!u || !data?.text?.trim()) return;
     const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === (data.toName || '').toLowerCase());
-    if (!target) {
-      if (typeof cb === 'function') cb({ ok: false, err: 'Korisnik nije online.' });
-      return;
-    }
+    if (!target) return;
 
-    const msgId = 'pm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const payload = {
       msgId,
       fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin,
@@ -161,7 +181,6 @@ io.on('connection', socket => {
     };
     socket.emit('pvtMsg', payload);
     if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
-    if (typeof cb === 'function') cb({ ok: true });
   });
 
   socket.on('sendImg', data => {
@@ -204,7 +223,7 @@ io.on('connection', socket => {
   socket.on('deleteMsg', data => {
     const u = users[socket.id];
     if (!u || !u.isAdmin || !data?.msgId) return;
-    io.emit('msgDeleted', { msgId: data.msgId, by: u.name });
+    io.emit('msgDeleted', { msgId: data.msgId });
   });
 
   socket.on('typing', data => {
@@ -223,10 +242,6 @@ io.on('connection', socket => {
   socket.on('adminAction', data => {
     const u = users[socket.id];
     if (!u || !u.isAdmin) return;
-    if (data.type === 'clearRoom') {
-      io.emit('clearMain', u.name);
-      return;
-    }
     const targetName = (data?.name || '').trim();
     const key = targetName.toLowerCase();
 
@@ -293,4 +308,4 @@ io.on('connection', socket => {
   });
 });
 
-server.listen(PORT, () => console.log(`Balkanci Chat v5.7 radi na portu ${PORT}`));
+server.listen(PORT, () => console.log(`Balkanci Chat v5.8 radi na portu ${PORT}`));
