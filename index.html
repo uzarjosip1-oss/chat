@@ -31,7 +31,7 @@
     .tab.unread { background: #fab387 !important; color: #11111b !important; font-weight: bold; animation: pulse 1.2s infinite; }
     @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.7; } }
     .tab .close-tab { font-weight: bold; opacity: 0.7; padding-left: 4px; }
-    .hdr-btn { background: #45475a; color: #fff; border: none; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+    .hdr-btn { background: #45475a; color: #fff; border: none; padding: 7px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
     .hdr-btn.warn { background: #fab387; color: #11111b; font-weight: bold; }
     .hdr-btn.danger { background: #f38ba8; color: #11111b; font-weight: bold; }
 
@@ -83,30 +83,28 @@
     .adm-mini button.mute { background: #fab387; color: #11111b; font-weight: bold; }
     .adm-mini button.ban { background: #f38ba8; color: #11111b; font-weight: bold; }
 
-    @media (max-width: 700px) {
-      #userSidebar { width: 132px; }
-      #userSidebar.narrow { width: 66px; }
-      .yt-box { max-width: 100%; }
-    }
-
-    /* INDIKATOR PISANJA I SMAJLIJI */
+    /* SMAJLIJI I UNOS */
     #typingBar { font-size: 12px; color: #a6e3a1; padding: 2px 12px; background: #181825; min-height: 18px; display: none; }
-    .emoji-wrap { background: #181825; border-top: 1px solid #313244; padding: 6px 10px; position: relative; }
+    .emoji-wrap { background: #181825; border-top: 1px solid #313244; padding: 6px 8px; position: relative; }
     .quick-emojis { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
     .em-btn { background: #1e1e2e; border: 1px solid #313244; border-radius: 6px; padding: 4px 7px; font-size: 17px; cursor: pointer; }
-    .em-more { background: #313244; color: #89b4fa; border: 1px solid #45475a; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
+    .em-more { background: #89b4fa; color: #11111b; border: none; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; }
 
-    #emojiPopup { display: none; position: fixed; left: 0; right: 0; bottom: 56px; background: #1e1e2e; border-top: 2px solid #89b4fa; max-height: 52dvh; flex-direction: column; z-index: 150; box-shadow: 0 -8px 28px rgba(0,0,0,0.75); }
+    #emojiPopup { display: none; position: fixed; left: 8px; right: 8px; bottom: 112px; background: #1e1e2e; border: 1px solid #45475a; border-radius: 10px; max-height: 52dvh; overflow: hidden; flex-direction: column; z-index: 150; box-shadow: 0 -6px 24px rgba(0,0,0,0.75); }
     #emojiPopup.open { display: flex; }
-    .em-popup-hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #181825; border-bottom: 1px solid #313244; flex-shrink: 0; }
-    .em-popup-hdr span { font-size: 13px; font-weight: bold; color: #89b4fa; }
+    .em-pop-hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #181825; border-bottom: 1px solid #313244; flex-shrink: 0; }
+    .em-pop-hdr span { font-size: 13px; font-weight: bold; color: #89b4fa; }
     .em-close-btn { background: #f38ba8; color: #11111b; border: none; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: bold; cursor: pointer; }
-    .em-popup-body { padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .em-pop-body { padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
     .em-cat-title { font-size: 11px; color: #fab387; font-weight: bold; margin-bottom: 4px; }
     .em-cat-grid { display: flex; flex-wrap: wrap; gap: 4px; }
 
     @media (max-width: 700px) {
-      .quick-emojis .em-extra-pc { display: none; }
+      #userSidebar { width: 132px; }
+      #userSidebar.narrow { width: 66px; }
+      .yt-box { max-width: 100%; }
+      .quick-emojis .em-btn:nth-child(n+12) { display: none; }
+      #emojiPopup { bottom: 96px; max-height: 55dvh; }
     }
 
     .input-bar { background: #181825; padding: 8px 10px; display: flex; gap: 6px; border-top: 1px solid #313244; align-items: center; }
@@ -180,11 +178,11 @@
 
     <div class="emoji-wrap" id="emojiWrap">
       <div id="emojiPopup">
-        <div class="em-popup-hdr">
-          <span>Odaberi smajlije (300+)</span>
+        <div class="em-pop-hdr">
+          <span>Odaberi emotikon (300+)</span>
           <button class="em-close-btn" onclick="closeEmojiPopup()">✕ Zatvori</button>
         </div>
-        <div class="em-popup-body" id="emojiPopupBody"></div>
+        <div class="em-pop-body" id="emojiPopBody"></div>
       </div>
       <div class="quick-emojis" id="quickEmojis"></div>
     </div>
@@ -223,7 +221,7 @@
   const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
   sessionStorage.setItem('chatToken', sessionToken);
 
-  const QUICK_EMOJIS = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','👎','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
+  const QUICK_EMOJIS = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
   const EMOJI_CATS = [
     { name: 'Osnovni i izrazi lica', list: ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👻','👽','🤖'] },
     { name: 'Geste, ruke i ljudi', list: ['👍','👎','👊','✊','🤛','🤜','🤞','✌️','🤟','🤘','👌','🤏','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤙','💪','🙏','👏','🤝','🫶','🙌','👐','🤲','💃','🕺','🙋','💁','🤷','🤦','🙇','👑','🎩','🕶️','💍','💄'] },
@@ -234,23 +232,18 @@
 
   function initEmojis() {
     const qBox = document.getElementById('quickEmojis');
-    const pBody = document.getElementById('emojiPopupBody');
-    const pBox = document.getElementById('emojiPopup');
-
-    QUICK_EMOJIS.forEach((e, idx) => {
+    const pBody = document.getElementById('emojiPopBody');
+    QUICK_EMOJIS.forEach(e => {
       const b = document.createElement('button');
-      b.className = 'em-btn' + (idx >= 12 ? ' em-extra-pc' : '');
-      b.textContent = e;
+      b.className = 'em-btn'; b.textContent = e;
       b.onclick = () => addEmoji(e);
       qBox.appendChild(b);
     });
-
     const more = document.createElement('button');
-    more.className = 'em-more';
-    more.textContent = '😊 Više (300+)';
-    more.onclick = e => {
-      e.stopPropagation();
-      pBox.classList.toggle('open');
+    more.className = 'em-more'; more.textContent = '😊 Više (300+)';
+    more.onclick = ev => {
+      ev.stopPropagation();
+      document.getElementById('emojiPopup').classList.toggle('open');
     };
     qBox.appendChild(more);
 
@@ -261,8 +254,7 @@
       grid.className = 'em-cat-grid';
       cat.list.forEach(e => {
         const b = document.createElement('button');
-        b.className = 'em-btn';
-        b.textContent = e;
+        b.className = 'em-btn'; b.textContent = e;
         b.onclick = () => addEmoji(e);
         grid.appendChild(b);
       });
@@ -276,10 +268,10 @@
     document.getElementById('emojiPopup').classList.remove('open');
   }
 
-  document.addEventListener('click', e => {
-    const popup = document.getElementById('emojiPopup');
+  document.addEventListener('click', ev => {
+    const pop = document.getElementById('emojiPopup');
     const wrap = document.getElementById('emojiWrap');
-    if (popup.classList.contains('open') && !wrap.contains(e.target)) {
+    if (pop && pop.classList.contains('open') && wrap && !wrap.contains(ev.target)) {
       closeEmojiPopup();
     }
   });
@@ -395,10 +387,10 @@
   }
 
   function openRoom(roomId) {
+    closeEmojiPopup();
     if (roomId === 'main' && activeRoom === 'main') { toggleSidebarWidth(); return; }
     activeRoom = roomId;
     document.getElementById('typingBar').style.display = 'none';
-    closeEmojiPopup();
 
     document.querySelectorAll('.room-box').forEach(r => r.classList.remove('active'));
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -461,28 +453,15 @@
     box.innerHTML = `<div class="sys-msg">🧹 Admin 👑 ${escHtml(adminName)} je očistio/la glavnu sobu.</div>`;
   });
 
-  function attachDeleteButton(div, msgId) {
-    const wrap = div.querySelector('.img-wrap');
-    if (wrap && msgId) {
-      wrap.setAttribute('data-msgid', msgId);
-      const btn = document.createElement('button');
-      btn.className = 'del-img-btn';
-      btn.textContent = '🗑️ Obriši sliku';
-      btn.onclick = () => socket.emit('deleteImg', { msgId });
-      wrap.appendChild(btn);
-    }
-  }
-
   socket.on('pubMsg', data => {
     const box = document.getElementById('room-main');
     const isMine = me && data.from.toLowerCase() === me.name.toLowerCase();
-    const isMentioned = me && !isMine && (data.mentions || []).includes(me.name.toLowerCase());
+    const isMentioned = me && !isMine && data.html.toLowerCase().includes('@' + me.name.toLowerCase());
 
     const div = document.createElement('div');
     div.className = 'msg' + (isMentioned ? ' mentioned' : '') + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
     const crown = data.isAdmin ? '👑 ' : '';
     div.innerHTML = `<div class="meta"><span class="author ${data.isAdmin ? 'admin' : ''}" onclick="mentionUser('${escAttr(data.from)}')">${crown}${escHtml(data.from)}</span> • ${data.time}</div><div>${data.html}</div>`;
-    if (data.hasImage) attachDeleteButton(div, data.msgId);
     box.appendChild(div);
 
     if (!isMine) playPing(isMentioned);
@@ -507,7 +486,6 @@
     div.className = 'msg' + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
     const crown = data.fromAdmin ? '👑 ' : '';
     div.innerHTML = `<div class="meta"><span class="author ${data.fromAdmin ? 'admin' : ''}">${crown}${escHtml(data.fromName)}</span> • ${data.time}</div><div>${data.html}</div>`;
-    if (data.hasImage) attachDeleteButton(div, data.msgId);
     box.appendChild(div);
 
     if (!isMine) {
@@ -534,12 +512,10 @@
     }
   });
 
-  // SLIKE IZ GALERIJE (RESIZE + BRISANJE + LIGHTBOX)
   function handleImageSelect(e) {
-    const file = e.target.files?.;
+    const file = e.target.files?.[0];
     if (!file || !me) return;
     e.target.value = '';
-    closeEmojiPopup();
 
     const reader = new FileReader();
     reader.onload = ev => {
@@ -566,6 +542,10 @@
     reader.readAsDataURL(file);
   }
 
+  function deleteImg(msgId) {
+    socket.emit('deleteImg', { msgId });
+  }
+
   socket.on('imgDeleted', data => {
     document.querySelectorAll(`.img-wrap[data-msgid="${data.msgId}"]`).forEach(el => {
       el.outerHTML = `<div class="deleted-img-note">🗑️ Slika je obrisana.</div>`;
@@ -577,7 +557,6 @@
     document.getElementById('lightbox').style.display = 'flex';
   }
 
-  // KORISNICI
   socket.on('userList', list => { onlineUsers = list; renderUsers(); });
 
   function renderUsers() {
@@ -612,7 +591,6 @@
     });
   }
 
-  // MINI PLAYER ZA YOUTUBE
   function pinVideo(id) {
     const mp = document.getElementById('miniPlayer');
     document.getElementById('miniFrameWrap').innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
@@ -624,7 +602,6 @@
     document.getElementById('miniPlayer').style.display = 'none';
   }
 
-  // ADMIN PANEL
   function clearMainRoom() {
     if (confirm('Obrisati sve poruke u glavnoj sobi za sve korisnike?')) socket.emit('adminAction', { type: 'clearRoom' });
   }

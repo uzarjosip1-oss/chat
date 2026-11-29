@@ -39,13 +39,12 @@ function formatMsg(text, msgId) {
     `<div class="yt-box"><div class="yt-frame"><iframe src="https://www.youtube.com/embed/${id}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div><button class="yt-pin" onclick="pinVideo('${id}')">📌 Mini-player (svira i u PVT)</button></div>`
   );
 
-  const imgRegex = /(https?:\/\/[^\s<]+\.(?:jpg|jpeg|png|gif|webp)(?:\?[^\s<]*)?)/gi;
-  safe = safe.replace(imgRegex, url =>
+  const imgRegex = /(https?:\/\/[^\s<]+?\.(?:jpg|jpeg|png|gif|webp)(?:\?[^\s<]*)?)/gi;
+  safe = safe.replace(imgRegex, (_, url) =>
     `<div class="img-wrap" data-msgid="${msgId}"><img src="${url}" class="chat-img" onclick="openLightbox(this.src)" loading="lazy" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`
   );
 
-  safe = safe.replace(/(^|\s)(@[a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g, '$1<span class="mention-tag">$2</span>');
-
+  safe = safe.replace(/(^|\s)@([a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g, '$1<span class="mention">@$2</span>');
   return safe;
 }
 
@@ -54,63 +53,64 @@ function broadcastUsers() {
     id: u.id,
     name: u.name,
     isAdmin: u.isAdmin,
-    isMuted: Boolean(muted[u.name.toLowerCase()] && Date.now() < muted[u.name.toLowerCase()])
+    isMuted: !!(muted[u.name.toLowerCase()] && muted[u.name.toLowerCase()] > Date.now())
   }));
   io.emit('userList', list);
 }
 
-io.on('connection', socket => {
-  socket.on('join', (data, cb) => {
-    const reply = res => { if (typeof cb === 'function') cb(res); };
-    const mode = data?.mode || 'guest';
-    const rawName = (data?.name || '').trim();
-    const pass = (data?.pass || '').trim();
-    const token = data?.token || socket.id;
+function handleAuth(socket, data, cb) {
+  const reply = res => { if (typeof cb === 'function') cb(res); };
+  const mode = data?.mode || 'guest';
+  const rawName = (data?.name || '').trim();
+  const pass = (data?.pass || '').trim();
+  const token = data?.token || socket.id;
 
-    if (!rawName || rawName.length > 20) return reply({ ok: false, err: 'Nadimak mora imati 1–20 znakova.' });
-    const key = rawName.toLowerCase();
+  if (!rawName || rawName.length > 20) return reply({ ok: false, err: 'Nadimak mora imati 1–20 znakova.' });
+  const key = rawName.toLowerCase();
 
-    if (banned.has(key)) return reply({ ok: false, err: 'Ovaj nadimak je banovan.' });
-    if (kicked[key] && Date.now() < kicked[key]) return reply({ ok: false, err: 'Privremeno si izbačen (kick).' });
+  if (banned.has(key)) return reply({ ok: false, err: 'Ovaj nadimak je banovan.' });
+  if (kicked[key] && Date.now() < kicked[key]) return reply({ ok: false, err: 'Privremeno si izbačen (kick). Pokušaj kasnije.' });
 
-    let isAdmin = false;
-    if (mode === 'admin') {
-      if (pass !== ADMIN_PASS) return reply({ ok: false, err: 'Pogrešna admin lozinka!' });
-      isAdmin = true;
-    } else if (mode === 'register') {
-      if (pass.length < 3) return reply({ ok: false, err: 'Lozinka mora imati barem 3 znaka.' });
-      if (registered[key]) return reply({ ok: false, err: 'Nadimak je već registriran.' });
-      registered[key] = { name: rawName, pass };
-    } else if (mode === 'login') {
-      if (!registered[key] || registered[key].pass !== pass) return reply({ ok: false, err: 'Pogrešan nadimak ili lozinka.' });
-    } else {
-      if (registered[key]) return reply({ ok: false, err: 'Nadimak je registriran. Odaberi Prijava.' });
-    }
+  let isAdmin = false;
+  if (mode === 'admin') {
+    if (pass !== ADMIN_PASS) return reply({ ok: false, err: 'Pogrešna admin lozinka!' });
+    isAdmin = true;
+  } else if (mode === 'register') {
+    if (pass.length < 3) return reply({ ok: false, err: 'Lozinka mora imati barem 3 znaka.' });
+    if (registered[key]) return reply({ ok: false, err: 'Nadimak je već registriran.' });
+    registered[key] = { name: rawName, pass };
+  } else if (mode === 'login') {
+    if (!registered[key] || registered[key].pass !== pass) return reply({ ok: false, err: 'Pogrešan nadimak ili lozinka.' });
+  } else {
+    if (registered[key]) return reply({ ok: false, err: 'Nadimak je registriran. Odaberi Prijava.' });
+  }
 
-    for (const [oldId, u] of Object.entries(users)) {
-      if (u.name.toLowerCase() === key) {
-        if (graceTimers[u.token]) { clearTimeout(graceTimers[u.token]); delete graceTimers[u.token]; }
-        if (oldId !== socket.id) {
-          io.to(oldId).emit('forceLogout', 'Prijavljeni ste s drugog uređaja/prozora.');
-          delete users[oldId];
-        }
+  for (const [oldId, u] of Object.entries(users)) {
+    if (u.name.toLowerCase() === key) {
+      if (graceTimers[u.token]) { clearTimeout(graceTimers[u.token]); delete graceTimers[u.token]; }
+      if (oldId !== socket.id) {
+        io.to(oldId).emit('forceLogout', 'Prijavljeni ste s drugog uređaja/prozora.');
+        delete users[oldId];
       }
     }
+  }
 
-    users[socket.id] = { id: socket.id, name: rawName, isAdmin, token };
-    reply({ ok: true, user: users[socket.id] });
-    io.emit('sys', `${isAdmin ? '👑 ' : ''}${esc(rawName)} je ušao/la u sobu.`);
-    broadcastUsers();
-  });
+  users[socket.id] = { id: socket.id, name: rawName, isAdmin, token };
+  reply({ ok: true, user: users[socket.id] });
+  io.emit('sys', `${isAdmin ? '👑 ' : ''}${esc(rawName)} je ušao/la u sobu.`);
+  broadcastUsers();
+}
+
+io.on('connection', socket => {
+  socket.on('join', (data, cb) => handleAuth(socket, data, cb));
+  socket.on('auth', (data, cb) => handleAuth(socket, data, cb));
 
   socket.on('resume', (data, cb) => {
     const reply = res => { if (typeof cb === 'function') cb(res); };
     const token = data?.token;
     const rawName = (data?.name || '').trim();
     if (!token || !rawName) return reply({ ok: false });
-
     if (graceTimers[token]) { clearTimeout(graceTimers[token]); delete graceTimers[token]; }
-
     const oldEntry = Object.entries(users).find(([, u]) => u.token === token || u.name.toLowerCase() === rawName.toLowerCase());
     if (oldEntry) {
       const [oldId, oldUser] = oldEntry;
@@ -122,103 +122,119 @@ io.on('connection', socket => {
     reply({ ok: false });
   });
 
-  socket.on('pubMsg', text => {
+  socket.on('pubMsg', (text, cb) => {
     const u = users[socket.id];
     if (!u || !text || !text.trim()) return;
     const key = u.name.toLowerCase();
-    if (muted[key] && Date.now() < muted[key]) return socket.emit('sys', '🔇 Trenutno ste utišani (Mute).');
-
+    if (muted[key] && muted[key] > Date.now()) {
+      socket.emit('sys', '🔇 Utišani ste (Mute) i trenutno ne možete pisati.');
+      return;
+    }
+    const clean = text.trim();
+    const mentions = (clean.match(/@([a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g) || []).map(m => m.slice(1).toLowerCase());
     const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     io.emit('pubMsg', {
       msgId,
       from: u.name,
       isAdmin: u.isAdmin,
-      html: formatMsg(text.trim(), msgId),
+      html: formatMsg(clean, msgId),
+      mentions,
+      time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
+    });
+    if (typeof cb === 'function') cb({ ok: true });
+  });
+
+  socket.on('pubImg', data => {
+    const u = users[socket.id];
+    if (!u || !data?.img || typeof data.img !== 'string' || !data.img.startsWith('data:image/')) return;
+    if (data.img.length > 450000) return;
+    const key = u.name.toLowerCase();
+    if (muted[key] && muted[key] > Date.now()) {
+      socket.emit('sys', '🔇 Utišani ste (Mute) i trenutno ne možete slati slike.');
+      return;
+    }
+    const msgId = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    io.emit('pubMsg', {
+      msgId,
+      from: u.name,
+      isAdmin: u.isAdmin,
+      html: `<div class="img-wrap" data-msgid="${msgId}"><img src="${data.img}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`,
+      mentions: [],
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     });
   });
 
-  socket.on('pvtMsg', data => {
+  socket.on('pvtMsg', (data, cb) => {
     const u = users[socket.id];
     if (!u || !data?.text?.trim()) return;
     const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === (data.toName || '').toLowerCase());
-    if (!target) return;
-
-    const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    if (!target) {
+      if (typeof cb === 'function') cb({ ok: false, err: 'Korisnik nije online.' });
+      return;
+    }
+    const clean = data.text.trim();
+    const msgId = 'pm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const payload = {
       msgId,
       fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin,
       toId: target.id, toName: target.name,
-      html: formatMsg(data.text.trim(), msgId),
+      html: formatMsg(clean, msgId),
+      time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
+    };
+    socket.emit('pvtMsg', payload);
+    if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
+    if (typeof cb === 'function') cb({ ok: true });
+  });
+
+  socket.on('pvtImg', data => {
+    const u = users[socket.id];
+    if (!u || !data?.img || !data.img.startsWith('data:image/') || data.img.length > 450000) return;
+    const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === (data.toName || '').toLowerCase());
+    if (!target) return;
+    const msgId = 'pmi_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const payload = {
+      msgId,
+      fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin,
+      toId: target.id, toName: target.name,
+      html: `<div class="img-wrap" data-msgid="${msgId}"><img src="${data.img}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`,
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     };
     socket.emit('pvtMsg', payload);
     if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
   });
 
-  socket.on('sendImg', data => {
-    const u = users[socket.id];
-    if (!u || !data?.dataUrl || !data.dataUrl.startsWith('data:image/')) return;
-    if (data.dataUrl.length > 450000) return socket.emit('sys', '⚠️ Slika je prevelika.');
-
-    const key = u.name.toLowerCase();
-    if (data.room === 'main' && muted[key] && Date.now() < muted[key]) {
-      return socket.emit('sys', '🔇 Trenutno ste utišani (Mute).');
-    }
-
-    const msgId = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const html = `<div class="img-wrap" data-msgid="${msgId}"><img src="${data.dataUrl}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`;
-    const time = new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
-
-    if (data.room === 'main') {
-      io.emit('pubMsg', { msgId, from: u.name, isAdmin: u.isAdmin, html, time });
-    } else {
-      const target = Object.values(users).find(x => x.name.toLowerCase() === (data.toName || '').toLowerCase());
-      if (!target) return;
-      const payload = { msgId, fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin, toId: target.id, toName: target.name, html, time };
-      socket.emit('pvtMsg', payload);
-      if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
-    }
-  });
-
   socket.on('deleteImg', data => {
     const u = users[socket.id];
     if (!u || !data?.msgId) return;
-    if (data.room === 'main') {
-      io.emit('imgDeleted', { msgId: data.msgId });
-    } else {
-      socket.emit('imgDeleted', { msgId: data.msgId });
-      const target = Object.values(users).find(x => x.name.toLowerCase() === (data.toName || '').toLowerCase());
-      if (target && target.id !== socket.id) io.to(target.id).emit('imgDeleted', { msgId: data.msgId });
-    }
+    io.emit('imgDeleted', { msgId: data.msgId, by: u.name });
   });
 
-  socket.on('typing', data => {
+  socket.on('typingPvt', data => {
     const u = users[socket.id];
     if (!u || !data?.toName) return;
     const target = Object.values(users).find(x => x.name.toLowerCase() === data.toName.toLowerCase());
-    if (target) io.to(target.id).emit('typing', { fromName: u.name });
-  });
-
-  socket.on('clearMain', () => {
-    const u = users[socket.id];
-    if (!u || !u.isAdmin) return;
-    io.emit('clearMain', u.name);
+    if (target && target.id !== socket.id) {
+      io.to(target.id).emit('typingPvt', { fromName: u.name });
+    }
   });
 
   socket.on('adminAction', data => {
     const u = users[socket.id];
     if (!u || !u.isAdmin) return;
+    if (data.type === 'clearRoom') {
+      io.emit('roomCleared', u.name);
+      return;
+    }
     const targetName = (data?.name || '').trim();
     const key = targetName.toLowerCase();
 
     if (data.type === 'mute') {
       muted[key] = Date.now() + 10 * 60 * 1000;
-      io.emit('sys', `🔇 Admin ${esc(u.name)} je utišao/la korisnika ${esc(targetName)} na 10 min.`);
+      io.emit('sys', `🔇 Admin je utišao/la korisnika ${esc(targetName)} na 10 min.`);
       broadcastUsers();
     } else if (data.type === 'unmute') {
       delete muted[key];
-      io.emit('sys', `🔊 Admin ${esc(u.name)} je uklonio/la utišavanje za ${esc(targetName)}.`);
+      io.emit('sys', `🔊 Admin je uklonio/la utišavanje za ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'kick') {
       kicked[key] = Date.now() + 5 * 60 * 1000;
@@ -275,4 +291,4 @@ io.on('connection', socket => {
   });
 });
 
-server.listen(PORT, () => console.log(`Balkanci Chat v5.5 radi na portu ${PORT}`));
+server.listen(PORT, () => console.log(`Balkanci Chat v5.6 radi na portu ${PORT}`));
