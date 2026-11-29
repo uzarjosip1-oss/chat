@@ -19,98 +19,6 @@ const DATA_FILE = path.join(__dirname, 'chat-data.json');
 const GIST_ID = process.env.GIST_ID || '';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 
-const VALID_COLORS = new Set([
-  '#ff3b30', '#2ecc71', '#3498db', '#f1c40f', '#ff8c00', '#9b59b6',
-  '#ff4da6', '#00d2d3', '#ffffff', '#27ae60', '#f38ba8', '#89b4fa',
-  '#f9e2af', '#a6e3a1', '#fab387', '#cba6f7', '#94e2d5', '#bac2de'
-]);
-
-const cleanColor = (c, isAdmin = false) => {
-  if (VALID_COLORS.has(c)) return c;
-  return isAdmin ? '#f9e2af' : '#89b4fa';
-};
-
-let store = {
-  registered: {}, // lowercaseName -> { name, pass, color }
-  banned: [],     // array of lowercaseName
-  adminColor: '#f9e2af'
-};
-
-function loadLocal() {
-  try {
-    if (fs.existsSync(DATA_FILE)) {
-      const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-      if (raw && typeof raw === 'object') {
-        store.registered = raw.registered || {};
-        store.banned = Array.isArray(raw.banned) ? raw.banned : [];
-        if (raw.adminColor) store.adminColor = cleanColor(raw.adminColor, true);
-      }
-    }
-  } catch (e) {
-    console.error('Greska pri ucitavanju lokalnih podataka:', e.message);
-  }
-}
-
-async function loadFromGist() {
-  if (!GIST_ID || !GITHUB_TOKEN) return;
-  try {
-    const res = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
-      headers: {
-        'Authorization': `token ${GITHUB_TOKEN}`,
-        'Accept': 'application/vnd.github.v3+json',
-        'User-Agent': 'BalkanciChat'
-      }
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    const content = data?.files?.['chat-data.json']?.content;
-    if (content) {
-      const parsed = JSON.parse(content);
-      store.registered = parsed.registered || {};
-      store.banned = Array.isArray(parsed.banned) ? parsed.banned : [];
-      if (parsed.adminColor) store.adminColor = cleanColor(parsed.adminColor, true);
-      fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2));
-      console.log('Podaci ucitani iz GitHub Gista.');
-    }
-  } catch (e) {
-    console.error('Gist load greska:', e.message);
-  }
-}
-
-let saveTimer = null;
-function saveStore() {
-  try {
-    fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2));
-  } catch (e) {
-    console.error('Lokalno spremanje greska:', e.message);
-  }
-  if (!GIST_ID || !GITHUB_TOKEN) return;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try {
-      await fetch(`https://api.github.com/gists/${GIST_ID}`, {
-        method: 'PATCH',
-        headers: {
-          'Authorization': `token ${GITHUB_TOKEN}`,
-          'Accept': 'application/vnd.github.v3+json',
-          'Content-Type': 'application/json',
-          'User-Agent': 'BalkanciChat'
-        },
-        body: JSON.stringify({
-          files: {
-            'chat-data.json': { content: JSON.stringify(store, null, 2) }
-          }
-        })
-      });
-    } catch (e) {
-      console.error('Gist save greska:', e.message);
-    }
-  }, 1500);
-}
-
-loadLocal();
-loadFromGist();
-
 app.get('/ping', (req, res) => res.send('OK'));
 app.get('/', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
@@ -118,18 +26,105 @@ app.get('/', (req, res) => {
 });
 
 const users = {};
+const registered = {}; // key -> { name, pass, color }
+const banned = new Set();
 const kicked = {};
 const muted = {};
 const graceTimers = {};
+
+const COLORS = [
+  '#ff3b30', '#2ecc71', '#3498db', '#f1c40f', '#ff8c00', '#9b59b6',
+  '#ff4da6', '#00d2d3', '#ffffff', '#27ae60', '#f38ba8', '#89b4fa',
+  '#f9e2af', '#a6e3a1', '#fab387', '#cba6f7', '#94e2d5', '#bac2de'
+];
+
+function sanitizeColor(c) {
+  return COLORS.includes(c) ? c : '#89b4fa';
+}
+
+// Trajno spremanje i učitavanje (lokalno + GitHub Gist ako je postavljen)
+function loadLocalData() {
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+      if (raw.registered) Object.assign(registered, raw.registered);
+      if (Array.isArray(raw.banned)) raw.banned.forEach(b => banned.add(b));
+    }
+  } catch (e) {
+    console.error('Greška pri čitanju lokalnih podataka:', e.message);
+  }
+}
+
+async function loadGistData() {
+  if (!GIST_ID || !GITHUB_TOKEN) return;
+  try {
+    const res = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+      headers: {
+        'Authorization': `Bearer ${GITHUB_TOKEN}`,
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'BalkanciChat'
+      }
+    });
+    if (!res.ok) return;
+    const json = await res.json();
+    const content = json.files?.['chat-data.json']?.content;
+    if (content) {
+      const parsed = JSON.parse(content);
+      if (parsed.registered) Object.assign(registered, parsed.registered);
+      if (Array.isArray(parsed.banned)) parsed.banned.forEach(b => banned.add(b));
+      console.log('Podaci uspješno učitani iz GitHub Gista.');
+    }
+  } catch (e) {
+    console.error('Gist load error:', e.message);
+  }
+}
+
+let saveTimer = null;
+function scheduleSave() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const payload = {
+      registered,
+      banned: Array.from(banned)
+    };
+    try {
+      fs.writeFileSync(DATA_FILE, JSON.stringify(payload, null, 2), 'utf8');
+    } catch (_) {}
+
+    if (GIST_ID && GITHUB_TOKEN) {
+      try {
+        await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+          method: 'PATCH',
+          headers: {
+            'Authorization': `Bearer ${GITHUB_TOKEN}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json',
+            'User-Agent': 'BalkanciChat'
+          },
+          body: JSON.stringify({
+            files: {
+              'chat-data.json': { content: JSON.stringify(payload, null, 2) }
+            }
+          })
+        });
+      } catch (e) {
+        console.error('Gist save error:', e.message);
+      }
+    }
+  }, 1500);
+}
+
+loadLocalData();
+loadGistData();
 
 const esc = s => String(s || '').replace(/[&<>"']/g, m => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[m]));
 
-function extractYouTubeId(url) {
+function extractYouTubeId(rawUrl) {
   try {
-    const u = new URL(url.startsWith('http') ? url : 'https://' + url);
-    const host = u.hostname.replace(/^www\./, '').replace(/^m\./, '').replace(/^music\./, '');
+    const u = new URL(rawUrl.startsWith('http') ? rawUrl : 'https://' + rawUrl);
+    const host = u.hostname.replace(/^www\.|^m\.|^music\./, '');
     if (host === 'youtu.be') {
       const id = u.pathname.split('/').filter(Boolean)[0];
       return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
@@ -148,49 +143,41 @@ function extractYouTubeId(url) {
   return null;
 }
 
-function formatMsg(text, msgId) {
-  const placeholders = [];
-  const addPlaceholder = html => {
-    const idx = placeholders.length;
-    placeholders.push(html);
-    return `\x00PH${idx}\x00`;
-  };
+function formatMsg(rawText, msgId) {
+  const urlRegex = /((?:https?:\/\/|www\.)[^\s<]+)/gi;
+  let result = '';
+  let lastIndex = 0;
+  let match;
 
-  let raw = String(text || '');
+  while ((match = urlRegex.exec(rawText)) !== null) {
+    const before = rawText.slice(lastIndex, match.index);
+    result += esc(before);
 
-  // Pronadi sve URL-ove prije HTML escapeanja kako &v= ne bi postao &amp;v=
-  const urlRegex = /(?:https?:\/\/|www\.)[^\s<>"']+/gi;
-  raw = raw.replace(urlRegex, match => {
-    let cleanUrl = match.replace(/[.,!?;:)]+$/, '');
-    const trailing = match.slice(cleanUrl.length);
-    const fullHref = cleanUrl.startsWith('http') ? cleanUrl : 'https://' + cleanUrl;
+    let url = match[1];
+    let trailing = '';
+    while (/[.,!?;:)]$/.test(url)) {
+      trailing = url.slice(-1) + trailing;
+      url = url.slice(0, -1);
+    }
 
-    const ytId = extractYouTubeId(fullHref);
+    const ytId = extractYouTubeId(url);
     if (ytId) {
-      return addPlaceholder(
-        `<div class="yt-box"><div class="yt-frame"><iframe src="https://www.youtube.com/embed/${ytId}" title="YouTube video" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe></div><button class="yt-pin" onclick="pinVideo('${ytId}')">📌 Mini-player (svira i u PVT)</button></div>`
-      ) + trailing;
+      result += `<div class="yt-box"><div class="yt-frame"><iframe src="https://www.youtube.com/embed/${ytId}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div><button class="yt-pin" onclick="pinVideo('${ytId}')">📌 Mini-player (svira i u PVT)</button></div>`;
+    } else if (/^https?:\/\/[^\s]+?\.(?:jpg|jpeg|png|gif|webp)(?:\?[^\s]*)?$/i.test(url)) {
+      const safeUrl = esc(url);
+      result += `<div class="img-wrap" data-msgid="${msgId}"><img src="${safeUrl}" class="chat-img" onclick="openLightbox(this.src)" loading="lazy" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`;
+    } else {
+      const href = esc(url.startsWith('http') ? url : 'https://' + url);
+      result += `<a href="${href}" target="_blank" rel="noopener noreferrer" class="chat-link">${esc(url)}</a>`;
     }
 
-    if (/\.(?:jpg|jpeg|png|gif|webp)(?:\?.*)?$/i.test(fullHref)) {
-      const safeUrl = esc(fullHref);
-      return addPlaceholder(
-        `<div class="img-wrap" data-msgid="${msgId}"><img src="${safeUrl}" class="chat-img" onclick="openLightbox(this.src)" loading="lazy" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`
-      ) + trailing;
-    }
+    result += esc(trailing);
+    lastIndex = match.index + match[0].length;
+  }
 
-    const safeHref = esc(fullHref);
-    const safeLabel = esc(cleanUrl);
-    return addPlaceholder(
-      `<a href="${safeHref}" class="chat-link" target="_blank" rel="noopener noreferrer">${safeLabel}</a>`
-    ) + trailing;
-  });
-
-  let safe = esc(raw);
-  safe = safe.replace(/(^|\s)@([a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g, '$1<span class="mention">@$2</span>');
-
-  safe = safe.replace(/\x00PH(\d+)\x00/g, (_, idx) => placeholders[Number(idx)] || '');
-  return safe;
+  result += esc(rawText.slice(lastIndex));
+  result = result.replace(/(^|\s)@([a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g, '$1<span class="mention">@$2</span>');
+  return result;
 }
 
 function broadcastUsers() {
@@ -205,47 +192,40 @@ function broadcastUsers() {
 }
 
 io.on('connection', socket => {
-  const handleAuth = (data, cb) => {
+  socket.on('join', (data, cb) => {
     const reply = res => { if (typeof cb === 'function') cb(res); };
     const mode = data?.mode || 'guest';
     const rawName = (data?.name || '').trim();
     const pass = (data?.pass || '').trim();
     const token = data?.token || socket.id;
-    const reqColor = data?.color || '';
+    let chosenColor = sanitizeColor(data?.color);
 
     if (!rawName || rawName.length > 20) return reply({ ok: false, err: 'Nadimak mora imati 1–20 znakova.' });
     const key = rawName.toLowerCase();
 
-    if (store.banned.includes(key)) return reply({ ok: false, err: 'Ovaj nadimak je banovan.' });
+    if (banned.has(key)) return reply({ ok: false, err: 'Ovaj nadimak je banovan.' });
     if (kicked[key] && Date.now() < kicked[key]) return reply({ ok: false, err: 'Privremeno si izbačen (kick). Pokušaj kasnije.' });
 
     let isAdmin = false;
-    let finalColor = cleanColor(reqColor, false);
-
     if (mode === 'admin') {
       if (pass !== ADMIN_PASS) return reply({ ok: false, err: 'Pogrešna admin lozinka!' });
       isAdmin = true;
-      finalColor = reqColor ? cleanColor(reqColor, true) : store.adminColor;
-      store.adminColor = finalColor;
-      saveStore();
+      if (!data?.color) chosenColor = '#f9e2af';
     } else if (mode === 'register') {
       if (pass.length < 3) return reply({ ok: false, err: 'Lozinka mora imati barem 3 znaka.' });
-      if (store.registered[key]) return reply({ ok: false, err: 'Nadimak je već registriran.' });
-      store.registered[key] = { name: rawName, pass, color: finalColor };
-      saveStore();
+      if (registered[key]) return reply({ ok: false, err: 'Nadimak je već registriran.' });
+      registered[key] = { name: rawName, pass, color: chosenColor };
+      scheduleSave();
     } else if (mode === 'login') {
-      if (!store.registered[key] || store.registered[key].pass !== pass) {
-        return reply({ ok: false, err: 'Pogrešan nadimak ili lozinka.' });
-      }
-      if (reqColor && VALID_COLORS.has(reqColor)) {
-        finalColor = reqColor;
-        store.registered[key].color = finalColor;
-        saveStore();
-      } else if (store.registered[key].color) {
-        finalColor = cleanColor(store.registered[key].color, false);
+      if (!registered[key] || registered[key].pass !== pass) return reply({ ok: false, err: 'Pogrešan nadimak ili lozinka.' });
+      if (data?.color) {
+        registered[key].color = chosenColor;
+        scheduleSave();
+      } else if (registered[key].color) {
+        chosenColor = sanitizeColor(registered[key].color);
       }
     } else {
-      if (store.registered[key]) return reply({ ok: false, err: 'Nadimak je registriran. Odaberi Prijava.' });
+      if (registered[key]) return reply({ ok: false, err: 'Nadimak je registriran. Odaberi Prijava.' });
     }
 
     for (const [oldId, u] of Object.entries(users)) {
@@ -258,14 +238,11 @@ io.on('connection', socket => {
       }
     }
 
-    users[socket.id] = { id: socket.id, name: rawName, isAdmin, color: finalColor, token };
+    users[socket.id] = { id: socket.id, name: rawName, isAdmin, color: chosenColor, token };
     reply({ ok: true, user: users[socket.id] });
     io.emit('sys', `${isAdmin ? '👑 ' : ''}${esc(rawName)} je ušao/la u sobu.`);
     broadcastUsers();
-  };
-
-  socket.on('join', handleAuth);
-  socket.on('auth', handleAuth);
+  });
 
   socket.on('resume', (data, cb) => {
     const reply = res => { if (typeof cb === 'function') cb(res); };
@@ -284,20 +261,17 @@ io.on('connection', socket => {
     reply({ ok: false });
   });
 
-  socket.on('changeColor', (newColor, cb) => {
+  socket.on('changeColor', color => {
     const u = users[socket.id];
-    if (!u || !VALID_COLORS.has(newColor)) return;
-    u.color = newColor;
+    if (!u) return;
+    const safeColor = sanitizeColor(color);
+    u.color = safeColor;
     const key = u.name.toLowerCase();
-    if (u.isAdmin) {
-      store.adminColor = newColor;
-      saveStore();
-    } else if (store.registered[key]) {
-      store.registered[key].color = newColor;
-      saveStore();
+    if (registered[key]) {
+      registered[key].color = safeColor;
+      scheduleSave();
     }
     broadcastUsers();
-    if (typeof cb === 'function') cb({ ok: true, color: newColor });
   });
 
   socket.on('pubMsg', (text, cb) => {
@@ -311,14 +285,12 @@ io.on('connection', socket => {
     const clean = text.trim();
     const mentions = (clean.match(/@([a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g) || []).map(m => m.slice(1).toLowerCase());
     const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const hasLinkImg = /https?:\/\/[^\s<]+?\.(?:jpg|jpeg|png|gif|webp)/i.test(clean);
     io.emit('pubMsg', {
       msgId,
       from: u.name,
       isAdmin: u.isAdmin,
       color: u.color,
       html: formatMsg(clean, msgId),
-      hasImage: hasLinkImg,
       mentions,
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     });
@@ -328,8 +300,15 @@ io.on('connection', socket => {
   socket.on('pubImg', (data, cb) => {
     const u = users[socket.id];
     const imgData = data?.img || data?.dataUrl;
-    if (!u || !imgData || typeof imgData !== 'string' || !imgData.startsWith('data:image/')) return;
-    if (imgData.length > 4500000) return;
+    if (!u || !imgData || typeof imgData !== 'string' || !imgData.startsWith('data:image/')) {
+      if (typeof cb === 'function') cb({ ok: false });
+      return;
+    }
+    if (imgData.length > 2500000) {
+      socket.emit('sys', '⚠️ Slika je prevelika.');
+      if (typeof cb === 'function') cb({ ok: false });
+      return;
+    }
     const key = u.name.toLowerCase();
     if (muted[key] && muted[key] > Date.now()) {
       socket.emit('sys', '🔇 Utišani ste (Mute) i trenutno ne možete slati slike.');
@@ -342,7 +321,6 @@ io.on('connection', socket => {
       isAdmin: u.isAdmin,
       color: u.color,
       html: `<div class="img-wrap" data-msgid="${msgId}"><img src="${imgData}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`,
-      hasImage: true,
       mentions: [],
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     });
@@ -359,13 +337,11 @@ io.on('connection', socket => {
     }
     const clean = data.text.trim();
     const msgId = 'pm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const hasLinkImg = /https?:\/\/[^\s<]+?\.(?:jpg|jpeg|png|gif|webp)/i.test(clean);
     const payload = {
       msgId,
       fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin, fromColor: u.color,
       toId: target.id, toName: target.name,
       html: formatMsg(clean, msgId),
-      hasImage: hasLinkImg,
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     };
     socket.emit('pvtMsg', payload);
@@ -376,7 +352,7 @@ io.on('connection', socket => {
   socket.on('pvtImg', (data, cb) => {
     const u = users[socket.id];
     const imgData = data?.img || data?.dataUrl;
-    if (!u || !imgData || typeof imgData !== 'string' || !imgData.startsWith('data:image/') || imgData.length > 4500000) return;
+    if (!u || !imgData || !imgData.startsWith('data:image/') || imgData.length > 2500000) return;
     const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === (data.toName || '').toLowerCase());
     if (!target) return;
     const msgId = 'pmi_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
@@ -385,7 +361,6 @@ io.on('connection', socket => {
       fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin, fromColor: u.color,
       toId: target.id, toName: target.name,
       html: `<div class="img-wrap" data-msgid="${msgId}"><img src="${imgData}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`,
-      hasImage: true,
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     };
     socket.emit('pvtMsg', payload);
@@ -402,7 +377,7 @@ io.on('connection', socket => {
   socket.on('deleteMsg', data => {
     const u = users[socket.id];
     if (!u || !u.isAdmin || !data?.msgId) return;
-    io.emit('msgDeleted', { msgId: data.msgId, by: u.name });
+    io.emit('msgDeleted', { msgId: data.msgId });
   });
 
   socket.on('typingPvt', data => {
@@ -441,27 +416,25 @@ io.on('connection', socket => {
     } else if (data.type === 'unkick') {
       delete kicked[key];
     } else if (data.type === 'ban') {
-      if (!store.banned.includes(key)) {
-        store.banned.push(key);
-        saveStore();
-      }
+      banned.add(key);
+      scheduleSave();
       const t = Object.values(users).find(x => x.name.toLowerCase() === key);
       if (t) { io.to(t.id).emit('forceLogout', 'Banovani ste sa chata.'); delete users[t.id]; }
       io.emit('sys', `Admin je banovao korisnika ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'unban') {
-      store.banned = store.banned.filter(b => b !== key);
-      saveStore();
+      banned.delete(key);
+      scheduleSave();
     } else if (data.type === 'delReg') {
-      delete store.registered[key];
-      saveStore();
+      delete registered[key];
+      scheduleSave();
     }
 
     socket.emit('adminData', {
-      banned: store.banned,
+      banned: Array.from(banned),
       kicked: Object.keys(kicked).filter(k => kicked[k] > Date.now()),
       muted: Object.keys(muted).filter(k => muted[k] > Date.now()),
-      registered: Object.values(store.registered).map(r => r.name)
+      registered: Object.values(registered).map(r => r.name)
     });
   });
 
@@ -469,10 +442,10 @@ io.on('connection', socket => {
     const u = users[socket.id];
     if (!u || !u.isAdmin) return;
     socket.emit('adminData', {
-      banned: store.banned,
+      banned: Array.from(banned),
       kicked: Object.keys(kicked).filter(k => kicked[k] > Date.now()),
       muted: Object.keys(muted).filter(k => muted[k] > Date.now()),
-      registered: Object.values(store.registered).map(r => r.name)
+      registered: Object.values(registered).map(r => r.name)
     });
   });
 
@@ -492,4 +465,4 @@ io.on('connection', socket => {
   });
 });
 
-server.listen(PORT, () => console.log(`Balkanci Chat v6.2 radi na portu ${PORT}`));
+server.listen(PORT, () => console.log(`Balkanci Chat v6.3 radi na portu ${PORT}`));
