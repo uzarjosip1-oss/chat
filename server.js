@@ -8,6 +8,7 @@ const server = http.createServer(app);
 const io = new Server(server, {
   pingInterval: 25000,
   pingTimeout: 60000,
+  maxHttpBufferSize: 1e6,
   cors: { origin: '*' }
 });
 
@@ -21,35 +22,29 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-const users = {};         // socket.id -> { id, name, isAdmin, token }
-const registered = {};    // lowercaseName -> { name, pass }
-const banned = new Set(); // lowercaseName
-const kicked = {};        // lowercaseName -> timestamp
-const muted = {};         // lowercaseName -> timestamp
-const graceTimers = {};   // token -> timeoutId
+const users = {};
+const registered = {};
+const banned = new Set();
+const kicked = {};
+const muted = {};
+const graceTimers = {};
 
-const esc = s => String(s || '').replace(/[&<>"']/g, m => ({
-  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-}[m]));
+const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
-function formatMsg(text) {
+function formatMsg(text, msgId) {
   let safe = esc(text);
 
-  // YouTube embed
   const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[^\s<]*)/g;
   safe = safe.replace(ytRegex, (_, id) =>
     `<div class="yt-box"><div class="yt-frame"><iframe src="https://www.youtube.com/embed/${id}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div><button class="yt-pin" onclick="pinVideo('${id}')">📌 Mini-player (svira i u PVT)</button></div>`
   );
 
-  // Slike putem direktnog linka (.jpg, .jpeg, .png, .gif, .webp)
   const imgRegex = /(https?:\/\/[^\s<]+\.(?:jpg|jpeg|png|gif|webp)(?:\?[^\s<]*)?)/gi;
-  safe = safe.replace(imgRegex, (url) => {
-    if (url.includes('youtube.com') || url.includes('youtu.be')) return url;
-    return `<div class="img-box"><a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="Slika" loading="lazy" /></a></div>`;
-  });
+  safe = safe.replace(imgRegex, url =>
+    `<div class="img-wrap" data-msgid="${msgId}"><img src="${url}" class="chat-img" onclick="openLightbox(this.src)" loading="lazy" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`
+  );
 
-  // Isticanje @spominjanja
-  safe = safe.replace(/(^|\s)(@[a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g, '$1<span class="mention">$2</span>');
+  safe = safe.replace(/(^|\s)(@[a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g, '$1<span class="mention-tag">$2</span>');
 
   return safe;
 }
@@ -59,7 +54,7 @@ function broadcastUsers() {
     id: u.id,
     name: u.name,
     isAdmin: u.isAdmin,
-    isMuted: Boolean(muted[u.name.toLowerCase()] && muted[u.name.toLowerCase()] > Date.now())
+    isMuted: Boolean(muted[u.name.toLowerCase()] && Date.now() < muted[u.name.toLowerCase()])
   }));
   io.emit('userList', list);
 }
@@ -76,10 +71,9 @@ io.on('connection', socket => {
     const key = rawName.toLowerCase();
 
     if (banned.has(key)) return reply({ ok: false, err: 'Ovaj nadimak je banovan.' });
-    if (kicked[key] && Date.now() < kicked[key]) return reply({ ok: false, err: 'Privremeno si izbačen (kick). Pokušaj kasnije.' });
+    if (kicked[key] && Date.now() < kicked[key]) return reply({ ok: false, err: 'Privremeno si izbačen (kick).' });
 
     let isAdmin = false;
-
     if (mode === 'admin') {
       if (pass !== ADMIN_PASS) return reply({ ok: false, err: 'Pogrešna admin lozinka!' });
       isAdmin = true;
@@ -115,10 +109,7 @@ io.on('connection', socket => {
     const rawName = (data?.name || '').trim();
     if (!token || !rawName) return reply({ ok: false });
 
-    if (graceTimers[token]) {
-      clearTimeout(graceTimers[token]);
-      delete graceTimers[token];
-    }
+    if (graceTimers[token]) { clearTimeout(graceTimers[token]); delete graceTimers[token]; }
 
     const oldEntry = Object.entries(users).find(([, u]) => u.token === token || u.name.toLowerCase() === rawName.toLowerCase());
     if (oldEntry) {
@@ -131,58 +122,88 @@ io.on('connection', socket => {
     reply({ ok: false });
   });
 
-  socket.on('pubMsg', (text, cb) => {
+  socket.on('pubMsg', text => {
     const u = users[socket.id];
     if (!u || !text || !text.trim()) return;
     const key = u.name.toLowerCase();
-    if (muted[key] && Date.now() < muted[key]) {
-      socket.emit('sys', '🔇 Utišani ste (Mute) i trenutno ne možete pisati u sobi.');
-      return;
-    }
-    const clean = text.trim();
+    if (muted[key] && Date.now() < muted[key]) return socket.emit('sys', '🔇 Trenutno ste utišani (Mute).');
+
+    const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     io.emit('pubMsg', {
+      msgId,
       from: u.name,
       isAdmin: u.isAdmin,
-      raw: clean,
-      html: formatMsg(clean),
+      html: formatMsg(text.trim(), msgId),
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     });
-    if (typeof cb === 'function') cb({ ok: true });
   });
 
-  socket.on('pvtMsg', (data, cb) => {
+  socket.on('pvtMsg', data => {
     const u = users[socket.id];
     if (!u || !data?.text?.trim()) return;
     const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === (data.toName || '').toLowerCase());
-    if (!target) {
-      if (typeof cb === 'function') cb({ ok: false, err: 'Korisnik nije online.' });
-      return;
-    }
-    const clean = data.text.trim();
+    if (!target) return;
+
+    const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const payload = {
+      msgId,
       fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin,
       toId: target.id, toName: target.name,
-      html: formatMsg(clean),
+      html: formatMsg(data.text.trim(), msgId),
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     };
     socket.emit('pvtMsg', payload);
     if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
-    if (typeof cb === 'function') cb({ ok: true });
   });
 
-  socket.on('pvtTyping', data => {
+  socket.on('sendImg', data => {
+    const u = users[socket.id];
+    if (!u || !data?.dataUrl || !data.dataUrl.startsWith('data:image/')) return;
+    if (data.dataUrl.length > 450000) return socket.emit('sys', '⚠️ Slika je prevelika.');
+
+    const key = u.name.toLowerCase();
+    if (data.room === 'main' && muted[key] && Date.now() < muted[key]) {
+      return socket.emit('sys', '🔇 Trenutno ste utišani (Mute).');
+    }
+
+    const msgId = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const html = `<div class="img-wrap" data-msgid="${msgId}"><img src="${data.dataUrl}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`;
+    const time = new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+
+    if (data.room === 'main') {
+      io.emit('pubMsg', { msgId, from: u.name, isAdmin: u.isAdmin, html, time });
+    } else {
+      const target = Object.values(users).find(x => x.name.toLowerCase() === (data.toName || '').toLowerCase());
+      if (!target) return;
+      const payload = { msgId, fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin, toId: target.id, toName: target.name, html, time };
+      socket.emit('pvtMsg', payload);
+      if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
+    }
+  });
+
+  socket.on('deleteImg', data => {
+    const u = users[socket.id];
+    if (!u || !data?.msgId) return;
+    if (data.room === 'main') {
+      io.emit('imgDeleted', { msgId: data.msgId });
+    } else {
+      socket.emit('imgDeleted', { msgId: data.msgId });
+      const target = Object.values(users).find(x => x.name.toLowerCase() === (data.toName || '').toLowerCase());
+      if (target && target.id !== socket.id) io.to(target.id).emit('imgDeleted', { msgId: data.msgId });
+    }
+  });
+
+  socket.on('typing', data => {
     const u = users[socket.id];
     if (!u || !data?.toName) return;
     const target = Object.values(users).find(x => x.name.toLowerCase() === data.toName.toLowerCase());
-    if (target && target.id !== socket.id) {
-      io.to(target.id).emit('pvtTyping', { fromName: u.name, isTyping: Boolean(data.isTyping) });
-    }
+    if (target) io.to(target.id).emit('typing', { fromName: u.name });
   });
 
   socket.on('clearMain', () => {
     const u = users[socket.id];
     if (!u || !u.isAdmin) return;
-    io.emit('mainCleared', `🧹 Admin 👑 ${esc(u.name)} je očistio/la glavnu sobu.`);
+    io.emit('clearMain', u.name);
   });
 
   socket.on('adminAction', data => {
@@ -193,17 +214,17 @@ io.on('connection', socket => {
 
     if (data.type === 'mute') {
       muted[key] = Date.now() + 10 * 60 * 1000;
-      io.emit('sys', `🔇 Admin 👑 ${esc(u.name)} je utišao/la korisnika ${esc(targetName)} na 10 min.`);
+      io.emit('sys', `🔇 Admin ${esc(u.name)} je utišao/la korisnika ${esc(targetName)} na 10 min.`);
       broadcastUsers();
     } else if (data.type === 'unmute') {
       delete muted[key];
-      io.emit('sys', `🔊 Admin 👑 ${esc(u.name)} je uklonio/la utišavanje za ${esc(targetName)}.`);
+      io.emit('sys', `🔊 Admin ${esc(u.name)} je uklonio/la utišavanje za ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'kick') {
       kicked[key] = Date.now() + 5 * 60 * 1000;
       const t = Object.values(users).find(x => x.name.toLowerCase() === key);
       if (t) { io.to(t.id).emit('forceLogout', 'Izbačeni ste (Kick na 5 min).'); delete users[t.id]; }
-      io.emit('sys', `Admin 👑 ${esc(u.name)} je izbacio/la (kick) korisnika ${esc(targetName)}.`);
+      io.emit('sys', `Admin je izbacio (kick) korisnika ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'unkick') {
       delete kicked[key];
@@ -211,7 +232,7 @@ io.on('connection', socket => {
       banned.add(key);
       const t = Object.values(users).find(x => x.name.toLowerCase() === key);
       if (t) { io.to(t.id).emit('forceLogout', 'Banovani ste sa chata.'); delete users[t.id]; }
-      io.emit('sys', `Admin 👑 ${esc(u.name)} je banovao/la korisnika ${esc(targetName)}.`);
+      io.emit('sys', `Admin je banovao korisnika ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'unban') {
       banned.delete(key);
@@ -219,23 +240,24 @@ io.on('connection', socket => {
       delete registered[key];
     }
 
-    sendAdminData(socket);
-  });
-
-  socket.on('getAdminData', () => {
-    const u = users[socket.id];
-    if (!u || !u.isAdmin) return;
-    sendAdminData(socket);
-  });
-
-  function sendAdminData(sock) {
-    sock.emit('adminData', {
+    socket.emit('adminData', {
       banned: Array.from(banned),
       kicked: Object.keys(kicked).filter(k => kicked[k] > Date.now()),
       muted: Object.keys(muted).filter(k => muted[k] > Date.now()),
       registered: Object.values(registered).map(r => r.name)
     });
-  }
+  });
+
+  socket.on('getAdminData', () => {
+    const u = users[socket.id];
+    if (!u || !u.isAdmin) return;
+    socket.emit('adminData', {
+      banned: Array.from(banned),
+      kicked: Object.keys(kicked).filter(k => kicked[k] > Date.now()),
+      muted: Object.keys(muted).filter(k => muted[k] > Date.now()),
+      registered: Object.values(registered).map(r => r.name)
+    });
+  });
 
   socket.on('disconnect', () => {
     const u = users[socket.id];
@@ -245,7 +267,7 @@ io.on('connection', socket => {
       const current = Object.values(users).find(x => x.token === token);
       if (current) {
         delete users[current.id];
-        io.emit('sys', `${current.isAdmin ? '👑 ' : ''}${esc(current.name)} je napustio/la sobu.`);
+        io.emit('sys', `${esc(current.name)} je napustio/la sobu.`);
         broadcastUsers();
       }
       delete graceTimers[token];
@@ -253,4 +275,4 @@ io.on('connection', socket => {
   });
 });
 
-server.listen(PORT, () => console.log(`Balkanci Chat v5.3 radi na portu ${PORT}`));
+server.listen(PORT, () => console.log(`Balkanci Chat v5.5 radi na portu ${PORT}`));
