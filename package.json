@@ -1,6 +1,7 @@
 {
   "name": "balkanci-chat",
-  "version": "4.0.0",
+  "version": "4.1.0",
+  "description": "Balkanci Chat",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
