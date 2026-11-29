@@ -2,7 +2,6 @@ const express = require('express');
 const http = require('http');
 const path = require('path');
 const fs = require('fs');
-const crypto = require('crypto');
 const { Server } = require('socket.io');
 
 const app = express();
@@ -10,8 +9,8 @@ const server = http.createServer(app);
 const io = new Server(server, {
   pingInterval: 25000,
   pingTimeout: 60000,
-  perMessageDeflate: false,
-  allowEIO3: true
+  allowEIO3: true,
+  perMessageDeflate: false
 });
 
 const ADMIN_PASS = process.env.ADMIN_PASS || 'Admin1234';
@@ -28,59 +27,68 @@ app.use((req, res, next) => {
 app.get('/ping', (req, res) => res.status(200).send('OK'));
 
 app.get('/', (req, res) => {
-  const rootIndex = path.join(__dirname, 'index.html');
-  const pubIndex = path.join(__dirname, 'public', 'index.html');
-  if (fs.existsSync(rootIndex)) return res.sendFile(rootIndex);
-  if (fs.existsSync(pubIndex)) return res.sendFile(pubIndex);
-  res.status(404).send('index.html nije pronaden.');
+  const rootHtml = path.join(__dirname, 'index.html');
+  const pubHtml = path.join(__dirname, 'public', 'index.html');
+  if (fs.existsSync(rootHtml)) return res.sendFile(rootHtml);
+  if (fs.existsSync(pubHtml)) return res.sendFile(pubHtml);
+  res.status(404).send('index.html nije pronaden');
 });
 
 app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, 'public')));
 
 const users = {};
 const registered = {};
-const kicked = {};
 const banned = new Set();
-const disconnectTimers = {};
+const kicked = new Map();
+const disconnectTimers = new Map();
 
-const esc = s => String(s || '')
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&#39;');
+function esc(str) {
+  return String(str || '').replace(/[&<>"']/g, m => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
 
-const fmt = t => {
-  const safe = esc(t);
-  return safe.replace(
-    /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^&\s<]*&amp;)*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[^\s<]*)/g,
-    (match, id) =>
-      `<div class="yt-box"><div class="yt"><iframe src="https://www.youtube.com/embed/${id}?rel=0" referrerpolicy="strict-origin-when-cross-origin" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div><button type="button" class="yt-pin-btn" onclick="openMiniPlayer('${id}')">📌 Pusti u mini-playeru (radi i u PVT)</button></div>`
-  );
-};
+function fmt(text) {
+  let s = esc(text);
+  const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s<]*&amp;)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[^\s<]*)?/g;
+  s = s.replace(ytRegex, (match, id) => {
+    return `<div class="yt-box"><div class="yt"><iframe src="https://www.youtube.com/embed/${id}?rel=0" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div><button type="button" class="yt-pin" onclick="pinYt('${id}')">📌 Mini-player (svira i u PVT)</button></div>`;
+  });
+  return s;
+}
 
-const nowTime = () => {
-  const d = new Date();
-  return d.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zagreb' });
-};
+function getTime() {
+  return new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zagreb' });
+}
 
-let listTimer = null;
-function broadcastUsers() {
-  if (listTimer) return;
-  listTimer = setTimeout(() => {
-    listTimer = null;
+function getUserIp(socket) {
+  const fwd = socket.handshake.headers['x-forwarded-for'];
+  if (fwd) return fwd.split(',')[0].trim();
+  return socket.handshake.address || 'unknown';
+}
+
+let userBroadcastTimer = null;
+function scheduleUserList() {
+  if (userBroadcastTimer) return;
+  userBroadcastTimer = setTimeout(() => {
+    userBroadcastTimer = null;
     const list = Object.values(users).map(u => ({
       id: u.id,
       name: u.name,
-      role: u.role,
-      away: !!u.away
+      role: u.role
     }));
+    list.sort((a, b) => {
+      if (a.role === 'admin' && b.role !== 'admin') return -1;
+      if (b.role === 'admin' && a.role !== 'admin') return 1;
+      return a.name.localeCompare(b.name);
+    });
     io.emit('userList', list);
   }, 60);
 }
 
 function findUserByName(name) {
-  const low = String(name || '').trim().toLowerCase();
+  const low = name.toLowerCase();
   return Object.values(users).find(u => u.name.toLowerCase() === low);
 }
 
@@ -89,274 +97,256 @@ function findUserByToken(token) {
   return Object.values(users).find(u => u.token === token);
 }
 
-function removeUserCompletely(id, announce = true) {
-  if (disconnectTimers[id]) {
-    clearTimeout(disconnectTimers[id]);
-    delete disconnectTimers[id];
-  }
-  const u = users[id];
-  if (!u) return;
-  delete users[id];
-  if (announce) {
-    io.emit('sys', `${u.name} je napustio/la sobu.`);
-  }
-  broadcastUsers();
-}
-
 io.on('connection', socket => {
-  const ip = (socket.handshake.headers['x-forwarded-for'] || socket.handshake.address || '').split(',')[0].trim();
-
-  socket.on('resumeSession', (data, cb) => {
-    const token = data && data.token;
-    const existing = findUserByToken(token);
-    if (!existing) {
-      if (typeof cb === 'function') cb({ ok: false });
-      return;
-    }
-    const oldId = existing.id;
-    if (disconnectTimers[oldId]) {
-      clearTimeout(disconnectTimers[oldId]);
-      delete disconnectTimers[oldId];
-    }
-    delete users[oldId];
-    existing.id = socket.id;
-    existing.ip = ip;
-    existing.away = false;
-    users[socket.id] = existing;
-    broadcastUsers();
-    if (typeof cb === 'function') {
-      cb({ ok: true, id: socket.id, name: existing.name, role: existing.role, token: existing.token });
-    }
-  });
+  const ip = getUserIp(socket);
 
   function handleJoin(data, cb) {
-    const reply = res => {
-      if (typeof cb === 'function') cb(res);
-      else if (!res.ok) socket.emit('authErr', res.msg);
-      else socket.emit('joined', res);
-    };
-
+    const respond = typeof cb === 'function' ? cb : () => {};
     if (banned.has(ip)) {
-      return reply({ ok: false, msg: 'Vaša IP adresa je trajno blokirana (Ban).' });
+      const msg = 'Pristup vam je trajno zabranjen (Ban).';
+      socket.emit('authErr', msg);
+      return respond({ ok: false, err: msg });
+    }
+    const kickExp = kicked.get(ip);
+    if (kickExp && Date.now() < kickExp) {
+      const sec = Math.ceil((kickExp - Date.now()) / 1000);
+      const msg = `Izbaceni ste (Kick). Pokusajte ponovno za ${sec}s.`;
+      socket.emit('authErr', msg);
+      return respond({ ok: false, err: msg });
+    } else if (kickExp) {
+      kicked.delete(ip);
     }
 
-    const mode = (data && data.mode) || 'guest';
-    const rawName = String((data && data.name) || '').trim();
-    const pass = String((data && data.pass) || '');
+    const mode = data?.mode || 'guest';
+    const rawName = String(data?.name || '').trim().slice(0, 20);
+    const pass = String(data?.pass || '');
+    const token = String(data?.token || '') || (Date.now().toString(36) + Math.random().toString(36).slice(2));
 
-    if (!rawName || rawName.length < 2 || rawName.length > 20) {
-      return reply({ ok: false, msg: 'Nadimak mora imati između 2 i 20 znakova.' });
-    }
-    if (!/^[a-zA-Z0-9čćžšđČĆŽŠĐ _.-]+$/.test(rawName)) {
-      return reply({ ok: false, msg: 'Nadimak sadrži nedozvoljene znakove.' });
+    if (!rawName || rawName.length < 2) {
+      const msg = 'Nadimak mora imati barem 2 znaka.';
+      socket.emit('authErr', msg);
+      return respond({ ok: false, err: msg });
     }
 
     const low = rawName.toLowerCase();
-    if (kicked[low] && Date.now() < kicked[low]) {
-      const rem = Math.ceil((kicked[low] - Date.now()) / 60000);
-      return reply({ ok: false, msg: `Privremeno ste izbačeni (Kick). Pokušajte za ${rem} min.` });
-    } else if (kicked[low]) {
-      delete kicked[low];
-    }
-
     let role = 'Gost';
-    let canTakeOver = false;
 
     if (mode === 'admin') {
       if (pass !== ADMIN_PASS) {
-        return reply({ ok: false, msg: 'Pogrešna Admin lozinka!' });
+        const msg = 'Netocna admin lozinka.';
+        socket.emit('authErr', msg);
+        return respond({ ok: false, err: msg });
       }
-      role = 'Admin';
-      canTakeOver = true;
+      role = 'admin';
     } else if (mode === 'register') {
       if (low === 'admin' || registered[low]) {
-        return reply({ ok: false, msg: 'Taj nadimak je već registriran.' });
+        const msg = 'Taj nadimak je vec registriran.';
+        socket.emit('authErr', msg);
+        return respond({ ok: false, err: msg });
       }
       if (pass.length < 3) {
-        return reply({ ok: false, msg: 'Lozinka mora imati najmanje 3 znaka.' });
+        const msg = 'Lozinka mora imati barem 3 znaka.';
+        socket.emit('authErr', msg);
+        return respond({ ok: false, err: msg });
       }
       registered[low] = { name: rawName, pass };
-      role = 'Član';
-      canTakeOver = true;
+      role = 'Clan';
     } else if (mode === 'login') {
       if (!registered[low] || registered[low].pass !== pass) {
-        return reply({ ok: false, msg: 'Pogrešan nadimak ili lozinka.' });
+        const msg = 'Netocan nadimak ili lozinka.';
+        socket.emit('authErr', msg);
+        return respond({ ok: false, err: msg });
       }
-      role = 'Član';
-      canTakeOver = true;
+      role = 'Clan';
     } else {
       if (low === 'admin' || registered[low]) {
-        return reply({ ok: false, msg: 'Taj nadimak je rezerviran za registriranog korisnika.' });
+        const msg = 'Taj nadimak je rezerviran. Odaberite drugi.';
+        socket.emit('authErr', msg);
+        return respond({ ok: false, err: msg });
       }
+      role = 'Gost';
     }
 
     const existing = findUserByName(rawName);
+    let silentRejoin = false;
     if (existing) {
-      const isGhost = !!disconnectTimers[existing.id];
-      if (canTakeOver || isGhost) {
-        const oldSock = io.sockets.sockets.get(existing.id);
-        if (oldSock) {
-          oldSock.emit('kicked', 'Prijavili ste se s drugog prozora ili uređaja.');
-          oldSock.disconnect(true);
-        }
-        removeUserCompletely(existing.id, false);
-      } else {
-        return reply({ ok: false, msg: 'Nadimak je trenutno zauzet.' });
+      const isPendingDc = disconnectTimers.has(existing.name.toLowerCase());
+      const canTakeover = (role === 'admin' || role === 'Clan' || existing.token === token || isPendingDc);
+      if (!canTakeover) {
+        const msg = 'Nadimak je trenutno zauzet.';
+        socket.emit('authErr', msg);
+        return respond({ ok: false, err: msg });
       }
+      if (isPendingDc) {
+        clearTimeout(disconnectTimers.get(existing.name.toLowerCase()));
+        disconnectTimers.delete(existing.name.toLowerCase());
+        silentRejoin = true;
+      }
+      const oldSock = io.sockets.sockets.get(existing.id);
+      if (oldSock && oldSock.id !== socket.id) {
+        oldSock.emit('kicked', 'Prijavili ste se s drugog prozora.');
+        oldSock.disconnect(true);
+      }
+      delete users[existing.id];
     }
 
-    const token = crypto.randomBytes(16).toString('hex');
-    users[socket.id] = {
-      id: socket.id,
-      name: rawName,
-      role,
-      ip,
-      token,
-      away: false
-    };
+    users[socket.id] = { id: socket.id, name: rawName, role, ip, token };
+    const payload = { ok: true, id: socket.id, name: rawName, role, token };
+    socket.emit('joined', payload);
+    respond(payload);
 
-    reply({ ok: true, id: socket.id, name: rawName, role, token });
-    io.emit('sys', `${rawName} (${role}) je ušao/la u sobu.`);
-    broadcastUsers();
+    if (!silentRejoin) {
+      io.emit('sys', `${esc(rawName)} (${role === 'admin' ? 'Admin' : role}) je usao/la u sobu.`);
+    }
+    scheduleUserList();
   }
 
   socket.on('join', handleJoin);
   socket.on('auth', handleJoin);
 
-  socket.on('pubMsg', (data, cb) => {
+  socket.on('resumeSession', (data, cb) => {
+    const respond = typeof cb === 'function' ? cb : () => {};
+    const token = String(data?.token || '');
+    const name = String(data?.name || '');
+    if (!token || !name) return respond({ ok: false });
+
+    const existing = findUserByToken(token) || findUserByName(name);
+    if (existing && (existing.token === token || disconnectTimers.has(existing.name.toLowerCase()))) {
+      const low = existing.name.toLowerCase();
+      if (disconnectTimers.has(low)) {
+        clearTimeout(disconnectTimers.get(low));
+        disconnectTimers.delete(low);
+      }
+      const oldId = existing.id;
+      delete users[oldId];
+      existing.id = socket.id;
+      existing.ip = ip;
+      users[socket.id] = existing;
+      scheduleUserList();
+      return respond({ ok: true, id: socket.id, name: existing.name, role: existing.role, token: existing.token });
+    }
+    respond({ ok: false });
+  });
+
+  socket.on('pubMsg', (text, cb) => {
+    const respond = typeof cb === 'function' ? cb : () => {};
     const u = users[socket.id];
-    const txt = String(typeof data === 'string' ? data : (data && data.text) || '').trim();
-    if (!u) {
-      if (typeof cb === 'function') cb({ ok: false, reason: 'no_session' });
-      return;
-    }
-    if (!txt) {
-      if (typeof cb === 'function') cb({ ok: false });
-      return;
-    }
-    const clean = txt.slice(0, 600);
+    const clean = String(text || '').trim().slice(0, 600);
+    if (!u || !clean) return respond({ ok: false });
     io.emit('pubMsg', {
-      id: socket.id,
+      id: u.id,
       name: u.name,
       role: u.role,
       text: fmt(clean),
-      time: nowTime()
+      time: getTime()
     });
-    if (typeof cb === 'function') cb({ ok: true });
+    respond({ ok: true });
   });
 
   socket.on('pvtMsg', (data, cb) => {
+    const respond = typeof cb === 'function' ? cb : () => {};
     const u = users[socket.id];
-    if (!u || !data) {
-      if (typeof cb === 'function') cb({ ok: false, reason: 'no_session' });
-      return;
-    }
-    const txt = String(data.text || '').trim();
-    if (!txt) {
-      if (typeof cb === 'function') cb({ ok: false });
-      return;
-    }
-    let target = data.toId ? users[data.toId] : null;
-    if (!target && data.toName) {
+    const clean = String(data?.text || '').trim().slice(0, 600);
+    if (!u || !clean) return respond({ ok: false });
+
+    let target = users[data?.toId];
+    if (!target && data?.toName) {
       target = findUserByName(data.toName);
     }
-    if (!target) {
-      if (typeof cb === 'function') cb({ ok: false, reason: 'offline' });
-      return;
-    }
-    const clean = txt.slice(0, 600);
-    const payload = {
-      fromId: socket.id,
+    if (!target) return respond({ ok: false, err: 'Korisnik vise nije na chatu.' });
+
+    const msgObj = {
+      fromId: u.id,
       fromName: u.name,
       fromRole: u.role,
       toId: target.id,
       toName: target.name,
       text: fmt(clean),
-      time: nowTime()
+      time: getTime()
     };
-    io.to(target.id).emit('pvtMsg', payload);
+    socket.emit('pvtMsg', msgObj);
     if (target.id !== socket.id) {
-      socket.emit('pvtMsg', payload);
+      io.to(target.id).emit('pvtMsg', msgObj);
     }
-    if (typeof cb === 'function') cb({ ok: true, toId: target.id });
+    respond({ ok: true, targetId: target.id, targetName: target.name });
   });
 
-  socket.on('kickUser', targetId => {
+  socket.on('adminAction', (data, cb) => {
+    const respond = typeof cb === 'function' ? cb : () => {};
     const admin = users[socket.id];
-    const target = users[targetId];
-    if (!admin || admin.role !== 'Admin' || !target || target.role === 'Admin') return;
-    kicked[target.name.toLowerCase()] = Date.now() + 10 * 60 * 1000;
-    const tSock = io.sockets.sockets.get(targetId);
-    if (tSock) {
-      tSock.emit('kicked', 'Admin vas je izbacio iz sobe na 10 minuta.');
-      tSock.disconnect(true);
-    }
-    removeUserCompletely(targetId, false);
-    io.emit('sys', `Admin je izbacio (Kick) korisnika ${target.name} na 10 minuta.`);
-  });
+    if (!admin || admin.role !== 'admin') return respond({ ok: false });
 
-  socket.on('banUser', targetId => {
-    const admin = users[socket.id];
-    const target = users[targetId];
-    if (!admin || admin.role !== 'Admin' || !target || target.role === 'Admin') return;
-    if (target.ip) banned.add(target.ip);
-    const tSock = io.sockets.sockets.get(targetId);
-    if (tSock) {
-      tSock.emit('kicked', 'Admin vam je trajno zabranio pristup (Ban).');
-      tSock.disconnect(true);
+    const { action, targetId, targetName } = data || {};
+    if (action === 'kick') {
+      const target = users[targetId] || (targetName ? findUserByName(targetName) : null);
+      if (target && target.role !== 'admin') {
+        kicked.set(target.ip, Date.now() + 5 * 60 * 1000);
+        const tSock = io.sockets.sockets.get(target.id);
+        if (tSock) {
+          tSock.emit('kicked', 'Admin vas je izbacio iz sobe na 5 minuta.');
+          tSock.disconnect(true);
+        }
+        delete users[target.id];
+        io.emit('sys', `Admin je izbacio korisnika ${esc(target.name)}.`);
+        scheduleUserList();
+      }
+    } else if (action === 'ban') {
+      const target = users[targetId] || (targetName ? findUserByName(targetName) : null);
+      if (target && target.role !== 'admin') {
+        banned.add(target.ip);
+        const tSock = io.sockets.sockets.get(target.id);
+        if (tSock) {
+          tSock.emit('kicked', 'Admin vam je trajno zabranio pristup.');
+          tSock.disconnect(true);
+        }
+        delete users[target.id];
+        io.emit('sys', `Admin je banirao korisnika ${esc(target.name)}.`);
+        scheduleUserList();
+      }
+    } else if (action === 'unkick') {
+      kicked.delete(targetId);
+    } else if (action === 'unban') {
+      banned.delete(targetId);
+    } else if (action === 'delReg') {
+      delete registered[String(targetId || '').toLowerCase()];
     }
-    removeUserCompletely(targetId, false);
-    io.emit('sys', `Admin je trajno blokirao (Ban) korisnika ${target.name}.`);
-  });
 
-  socket.on('getAdminData', cb => {
-    const admin = users[socket.id];
-    if (!admin || admin.role !== 'Admin') return;
-    const now = Date.now();
-    const activeKicks = Object.entries(kicked)
-      .filter(([, exp]) => exp > now)
-      .map(([name, exp]) => ({ name, mins: Math.ceil((exp - now) / 60000) }));
-    const data = {
-      kicked: activeKicks,
+    socket.emit('adminData', {
+      kicked: Array.from(kicked.keys()),
       banned: Array.from(banned),
       registered: Object.values(registered).map(r => r.name)
-    };
-    if (typeof cb === 'function') cb(data);
-    else socket.emit('adminData', data);
+    });
+    respond({ ok: true });
   });
 
-  socket.on('unkickUser', name => {
+  socket.on('getAdminData', () => {
     const admin = users[socket.id];
-    if (!admin || admin.role !== 'Admin') return;
-    delete kicked[String(name || '').toLowerCase()];
-    socket.emit('adminToast', `Uklonjen Kick za ${name}.`);
-  });
-
-  socket.on('unbanIp', targetIp => {
-    const admin = users[socket.id];
-    if (!admin || admin.role !== 'Admin') return;
-    banned.delete(targetIp);
-    socket.emit('adminToast', `Uklonjen Ban za IP ${targetIp}.`);
-  });
-
-  socket.on('deleteReg', name => {
-    const admin = users[socket.id];
-    if (!admin || admin.role !== 'Admin') return;
-    delete registered[String(name || '').toLowerCase()];
-    socket.emit('adminToast', `Obrisana registracija: ${name}.`);
+    if (!admin || admin.role !== 'admin') return;
+    socket.emit('adminData', {
+      kicked: Array.from(kicked.keys()),
+      banned: Array.from(banned),
+      registered: Object.values(registered).map(r => r.name)
+    });
   });
 
   socket.on('disconnect', () => {
     const u = users[socket.id];
     if (!u) return;
-    u.away = true;
-    const grace = u.role === 'Gost' ? GUEST_GRACE_MS : AUTH_GRACE_MS;
-    const id = socket.id;
-    disconnectTimers[id] = setTimeout(() => {
-      removeUserCompletely(id, true);
-    }, grace);
+    const low = u.name.toLowerCase();
+    const delay = u.role === 'Gost' ? GUEST_GRACE_MS : AUTH_GRACE_MS;
+
+    if (disconnectTimers.has(low)) clearTimeout(disconnectTimers.get(low));
+    const timer = setTimeout(() => {
+      disconnectTimers.delete(low);
+      if (users[socket.id]) {
+        delete users[socket.id];
+        io.emit('sys', `${esc(u.name)} je napustio/la sobu.`);
+        scheduleUserList();
+      }
+    }, delay);
+    disconnectTimers.set(low, timer);
   });
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Balkanci Chat v3.9 radi na portu ${PORT}`));
+server.listen(PORT, () => console.log('Server radi na portu ' + PORT));

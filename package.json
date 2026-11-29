@@ -1,7 +1,6 @@
 {
   "name": "balkanci-chat",
-  "version": "3.9.0",
-  "description": "Stabilni Balkanci Chat s YouTube mini-playerom i PVT obavijestima",
+  "version": "4.0.0",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
