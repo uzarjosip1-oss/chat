@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Balkanci Chat</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+  body { background: #1e1e2e; color: #cdd6f4; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  button { cursor: pointer; border: none; border-radius: 6px; padding: 8px 12px; font-weight: 600; transition: 0.15s; }
+  button:active { transform: scale(0.97); }
+  input { background: #313244; border: 1px solid #45475a; color: #cdd6f4; padding: 10px; border-radius: 6px; outline: none; }
+  input:focus { border-color: #89b4fa; }
+
+  /* Login Overlay */
+  #loginScreen { position: fixed; inset: 0; background: #11111b; display: flex; align-items: center; justify-content: center; z-index: 100; padding: 15px; }
+  .login-box { background: #181825; padding: 24px; border-radius: 12px; width: 100%; max-width: 380px; border: 1px solid #313244; }
+  .login-box h2 { text-align: center; margin-bottom: 16px; color: #cba6f7; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tabs button { flex: 1; background: #313244; color: #a6adc8; font-size: 13px; padding: 8px 4px; }
+  .tabs button.active { background: #cba6f7; color: #11111b; }
+  .login-box form { display: flex; flex-direction: column; gap: 12px; }
+  #authError { color: #f38ba8; font-size: 13px; text-align: center; min-height: 18px; }
+
+  /* Glavni Chat Layout */
+  #chatScreen { display: none; flex-direction: column; height: 100dvh; width: 100%; }
+  header { background: #181825; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #313244; gap: 6px; flex-wrap: wrap; }
+  .header-left, .header-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .room-btn { background: #313244; color: #cdd6f4; font-size: 13px; position: relative; padding: 7px 10px; }
+  .room-btn.active { background: #89b4fa; color: #11111b; }
+  .badge { background: #f38ba8; color: #11111b; font-size: 11px; padding: 1px 5px; border-radius: 10px; margin-left: 4px; font-weight: bold; }
+  #adminBtn { background: #f38ba8; color: #11111b; display: none; font-size: 12px; padding: 7px 10px; }
+  #clearBtn { background: #fab387; color: #11111b; display: none; font-size: 12px; padding: 7px 10px; }
+  #logoutBtn { background: #45475a; color: #cdd6f4; font-size: 12px; padding: 7px 10px; }
+
+  .main-area { display: flex; flex: 1; overflow: hidden; position: relative; width: 100%; }
+  .chat-col { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; }
+  .messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+
+  .msg { background: #181825; padding: 8px 12px; border-radius: 8px; line-height: 1.4; word-break: break-word; font-size: 14px; }
+  .msg .meta { font-size: 12px; margin-bottom: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .msg .time { color: #6c7086; font-size: 11px; }
+  .tag { font-size: 10px; padding: 1px 5px; border-radius: 4px; font-weight: bold; text-transform: uppercase; }
+  .tag.admin { background: #f38ba8; color: #11111b; }
+  .tag.reg { background: #a6e3a1; color: #11111b; }
+  .sys-msg { text-align: center; font-size: 12px; color: #a6adc8; font-style: italic; padding: 4px; }
+
+  .yt { position: relative; width: 100%; max-width: 420px; aspect-ratio: 16/9; margin-top: 6px; border-radius: 8px; overflow: hidden; background: #000; }
+  .yt iframe { width: 100%; height: 100%; border: 0; }
+
+  /* Brza traka smajlija - kompaktnija širina + 2-3 reda za bolji pregled */
+  .emoji-bar-wrap { position: relative; background: #181825; border-top: 1px solid #313244; padding: 6px 8px; }
+  .emoji-quick-row { display: flex; align-items: flex-start; gap: 6px; max-width: 560px; }
+  .emoji-quick-list { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; flex: 1; max-height: 62px; overflow-y: auto; }
+  .emoji-btn { background: #262637; border: 1px solid #313244; font-size: 16px; padding: 3px 5px; border-radius: 6px; line-height: 1.1; flex-shrink: 0; }
+  .emoji-btn:hover { background: #313244; transform: scale(1.08); }
+  #moreEmojiBtn { background: #313244; color: #f9e2af; font-size: 12px; padding: 6px 9px; border-radius: 6px; flex-shrink: 0; white-space: nowrap; border: 1px solid #45475a; align-self: center; }
+  #moreEmojiBtn.active { background: #f9e2af; color: #11111b; border-color: #f9e2af; }
+
+  /* Skočni izbornik za ostale smajlije */
+  #emojiPopover { display: none; position: absolute; bottom: calc(100% + 6px); left: 8px; width: min(340px, calc(100% - 16px)); max-height: 220px; background: #181825; border: 1px solid #45475a; border-radius: 10px; box-shadow: 0 -6px 24px rgba(0,0,0,0.6); z-index: 40; flex-direction: column; overflow: hidden; }
+  #emojiPopover.open { display: flex; }
+  .emoji-pop-header { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #11111b; border-bottom: 1px solid #313244; font-size: 12px; color: #a6adc8; font-weight: 600; }
+  .emoji-pop-close { background: #313244; color: #cdd6f4; padding: 2px 7px; font-size: 11px; border-radius: 4px; }
+  .emoji-pop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; padding: 8px; overflow-y: auto; }
+  .emoji-pop-grid .emoji-btn { width: 100%; text-align: center; font-size: 18px; padding: 4px 0; background: transparent; border-color: transparent; }
+  .emoji-pop-grid .emoji-btn:hover { background: #313244; }
+
+  .input-area { background: #181825; padding: 8px 10px; display: flex; gap: 8px; border-top: 1px solid #313244; }
+  .input-area input { flex: 1; min-width: 0; font-size: 15px; }
+  .input-area button { background: #89b4fa; color: #11111b; padding: 0 16px; }
+
+  /* Lista korisnika - uvijek vidljiva pri ulasku na PC-u i mobitelu */
+  .sidebar { width: 245px; flex-shrink: 0; background: #181825; border-left: 1px solid #313244; display: flex; flex-direction: column; overflow: hidden; transition: width 0.18s ease; }
+  .sidebar-header { padding: 10px 10px; font-weight: bold; font-size: 13px; border-bottom: 1px solid #313244; color: #cba6f7; display: flex; justify-content: space-between; align-items: center; gap: 4px; white-space: nowrap; }
+  .sidebar-narrow-btn { background: #313244; color: #cdd6f4; padding: 2px 7px; font-size: 11px; border-radius: 4px; }
+  .user-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
+  .user-item { display: flex; flex-direction: column; gap: 4px; padding: 7px 8px; border-radius: 6px; background: #1e1e2e; }
+  .user-row-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .user-info { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .user-info:hover { text-decoration: underline; }
+  .user-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+  .mini-btn { padding: 3px 6px; font-size: 10px; border-radius: 4px; }
+  .btn-pm { background: #313244; color: #89b4fa; }
+  .btn-kick { background: #f9e2af; color: #11111b; }
+  .btn-ban { background: #f38ba8; color: #11111b; }
+
+  /* Suženi (kompaktni) prikaz liste korisnika kad se klikne Glavna soba */
+  .sidebar.narrow { width: 92px; }
+  .sidebar.narrow .sidebar-header { padding: 8px 6px; font-size: 11px; justify-content: center; }
+  .sidebar.narrow .sidebar-title-text { display: none; }
+  .sidebar.narrow .user-list { padding: 4px; gap: 4px; }
+  .sidebar.narrow .user-item { padding: 5px 5px; gap: 2px; }
+  .sidebar.narrow .user-info { font-size: 11px; }
+  .sidebar.narrow .tag { display: none; }
+  .sidebar.narrow .user-actions { display: none; }
+
+  /* Admin Modal */
+  #adminModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200; align-items: center; justify-content: center; padding: 15px; }
+  .modal-box { background: #181825; border: 1px solid #313244; border-radius: 12px; width: 100%; max-width: 500px; max-height: 85vh; display: flex; flex-direction: column; overflow: hidden; }
+  .modal-header { padding: 14px 16px; border-bottom: 1px solid #313244; display: flex; justify-content: space-between; align-items: center; font-weight: bold; color: #f38ba8; }
+  .modal-body { padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .admin-sec h4 { margin-bottom: 8px; font-size: 13px; color: #89b4fa; border-bottom: 1px solid #313244; padding-bottom: 4px; }
+  .admin-row { display: flex; justify-content: space-between; align-items: center; background: #1e1e2e; padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; font-size: 13px; gap: 8px; }
+
+  /* Mobitel prilagodba: lista korisnika odmah vidljiva, dodatno blago sužena za bolji pregled glavne sobe */
+  @media (max-width: 720px) {
+    header { padding: 6px 8px; }
+    .messages { padding: 8px; }
+    .msg { padding: 7px 9px; font-size: 13.5px; }
+    .sidebar { width: 132px; }
+    .sidebar.narrow { width: 68px; }
+    .sidebar-header { padding: 7px 6px; font-size: 11px; }
+    .user-list { padding: 4px; gap: 4px; }
+    .user-item { padding: 5px 6px; gap: 3px; }
+    .user-info { font-size: 11.5px; }
+    .tag { font-size: 8.5px; padding: 1px 3px; }
+    .mini-btn { padding: 2px 4px; font-size: 9.5px; }
+    .emoji-bar-wrap { padding: 5px 6px; }
+    .emoji-quick-list { max-height: 58px; gap: 2px; }
+    .emoji-btn { font-size: 15px; padding: 3px 4px; }
+    #moreEmojiBtn { font-size: 11px; padding: 5px 7px; }
+    .input-area { padding: 6px 8px; gap: 6px; }
+    .input-area button { padding: 0 12px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- EKRAN ZA PRIJAVU -->
+<div id="loginScreen">
+  <div class="login-box">
+    <h2>Balkanci Chat</h2>
+    <div class="tabs">
+      <button type="button" class="active" data-mode="guest">Gost</button>
+      <button type="button" data-mode="login">Prijava</button>
+      <button type="button" data-mode="register">Registracija</button>
+      <button type="button" data-mode="admin">Admin</button>
+    </div>
+    <form id="authForm">
+      <input type="text" id="usernameInput" placeholder="Unesi nadimak (2-16 znakova)" maxlength="16" required>
+      <input type="password" id="passwordInput" placeholder="Lozinka (min. 4 znaka)" style="display:none;">
+      <input type="password" id="adminPassInput" placeholder="Admin lozinka" style="display:none;">
+      <div id="authError"></div>
+      <button type="submit" style="background:#cba6f7;color:#11111b;padding:12px;">Uđi u chat</button>
+    </form>
+  </div>
+</div>
+
+<!-- GLAVNI CHAT EKRAN -->
+<div id="chatScreen">
+  <header>
+    <div class="header-left" id="roomTabs">
+      <button type="button" class="room-btn active" id="tab-public" title="Klikni za fokus na glavnu sobu (suzi/proširi listu korisnika)">Glavna soba</button>
+    </div>
+    <div class="header-right">
+      <button type="button" id="clearBtn">Očisti sobu</button>
+      <button type="button" id="adminBtn">Admin (Unban/Unkick)</button>
+      <button type="button" id="logoutBtn">Izađi</button>
+    </div>
+  </header>
+
+  <div class="main-area">
+    <div class="chat-col">
+      <div class="messages" id="box-public"></div>
+      <div id="privateBoxes" style="display:contents;"></div>
+
+      <!-- Smajliji u 2-3 reda + skočni izbornik za više -->
+      <div class="emoji-bar-wrap">
+        <div id="emojiPopover">
+          <div class="emoji-pop-header">
+            <span>Svi smajliji</span>
+            <button type="button" class="emoji-pop-close" id="closeEmojiPop">✕</button>
+          </div>
+          <div class="emoji-pop-grid" id="emojiPopGrid"></div>
+        </div>
+        <div class="emoji-quick-row">
+          <div class="emoji-quick-list" id="emojiQuickBar"></div>
+          <button type="button" id="moreEmojiBtn" title="Otvori sve smajlije">😊 Više</button>
+        </div>
+      </div>
+
+      <form class="input-area" id="msgForm">
+        <input type="text" id="msgInput" placeholder="Napiši poruku ili zalijepi YouTube link..." maxlength="600" autocomplete="off">
+        <button type="submit">Pošalji</button>
+      </form>
+    </div>
+
+    <!-- Lista korisnika - odmah vidljiva pri ulasku; sužava se klikom na Glavna soba -->
+    <div class="sidebar" id="userSidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title-text">Korisnici (<span id="userCount">0</span>)</span>
+        <button type="button" class="sidebar-narrow-btn" id="toggleSidebarBtn" title="Suzi / proširi listu korisnika">⇄</button>
+      </div>
+      <div class="user-list" id="userList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ADMIN MODAL -->
+<div id="adminModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <span>Admin Panel — Ban / Kick / Računi</span>
+      <button type="button" onclick="document.getElementById('adminModal').style.display='none'" style="background:#313244;color:#cdd6f4;padding:4px 10px;">X</button>
+    </div>
+    <div class="modal-body" id="adminBody">Učitavanje...</div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io({
+    reconnection: true,
+    reconnectionAttempts: Infinity,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000
+  });
+
+  let currentMode = 'guest';
+  let myId = null;
+  let amIAdmin = false;
+  let activeTab = 'public';
+  let isLoggedIn = false;
+  let isManualLogout = false;
+  const unreadCounts = {};
+
+  // 14 brzih smajlija odmah dostupnih u 2-3 kompaktna reda
+  const quickEmojis = [
+    '😀','😂','🤣','😍','😘','😎','🥳','😢','😭','😡','👍','❤️','🔥','🍻'
+  ];
+
+  // Veliki izbor dodatnih smajlija u skočnom meniju
+  const extraEmojis = [
+    '😁','😅','😊','😇','🙂','🙃','😉','😌','🥰','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','🤩','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😤','😠','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🤗','🤔','🤭','🤫','🤥','😶','😐','😑','😬','🙄','😯','😦','😧','😮','😲','🥱','😴','🤤','😪','😵','🤐','🥴','🤢','🤮','🤧','😷','🤒','🤕','🤑','🤠','😈','👿','👹','👺','🤡','💩','👻','💀','☠️','👽','🤖','🎃',
+    '🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','💋','💯','💢','💥','💫','💦','💨','💤',
+    '👎','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','👋','🤚','🖐️','✋','🖖','👏','🙌','👐','🤲','🤝','🙏','💪','🦾',
+    '🎉','🎊','🎈','🎁','🏆','🥇','🥈','🥉','⚽','🏀','🏈','🎾','🏐','🎮','🎲','🎵','🎶','🎤','🎧','🎸','🎹','🥁','🎺','🎻',
+    '🍺','🥂','🍷','🥃','🍸','🍹','🍾','☕','🍵','🥤','🍕','🍔','🍟','🌭','🥩','🥓','🍗','🍖','🌮','🌯','🥙','🥗','🍝','🍜','🍲','🍰','🎂','🍫','🍩','🍪',
+    '🌹','🌺','🌸','🌼','🌻','🌞','🌝','🌛','⭐','🌟','✨','⚡','☀️','🌈','❄️','🌊','🚗','🚕','🏎️','✈️','🚀','⏰','📱','💻','💰','💸','💎','👑','🇭🇷','🇷🇸','🇧🇦','🇸🇮','🇲🇪','🇲🇰'
+  ];
+
+  const emojiQuickBar = document.getElementById('emojiQuickBar');
+  const emojiPopGrid = document.getElementById('emojiPopGrid');
+  const emojiPopover = document.getElementById('emojiPopover');
+  const moreEmojiBtn = document.getElementById('moreEmojiBtn');
+  const msgInput = document.getElementById('msgInput');
+  const userSidebar = document.getElementById('userSidebar');
+
+  function insertEmoji(em) {
+    const start = msgInput.selectionStart || msgInput.value.length;
+    const end = msgInput.selectionEnd || msgInput.value.length;
+    msgInput.value = msgInput.value.slice(0, start) + em + msgInput.value.slice(end);
+    msgInput.focus();
+    msgInput.selectionStart = msgInput.selectionEnd = start + em.length;
+  }
+
+  function createEmojiButton(em) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'emoji-btn';
+    btn.textContent = em;
+    btn.addEventListener('click', () => insertEmoji(em));
+    return btn;
+  }
+
+  quickEmojis.forEach(em => emojiQuickBar.appendChild(createEmojiButton(em)));
+  extraEmojis.forEach(em => emojiPopGrid.appendChild(createEmojiButton(em)));
+
+  function toggleEmojiPopover(forceState) {
+    const shouldOpen = typeof forceState === 'boolean' ? forceState : !emojiPopover.classList.contains('open');
+    emojiPopover.classList.toggle('open', shouldOpen);
+    moreEmojiBtn.classList.toggle('active', shouldOpen);
+  }
+
+  moreEmojiBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleEmojiPopover();
+  });
+
+  document.getElementById('closeEmojiPop').addEventListener('click', () => toggleEmojiPopover(false));
+  msgInput.addEventListener('focus', () => toggleEmojiPopover(false));
+  document.addEventListener('click', (e) => {
+    if (!emojiPopover.contains(e.target) && e.target !== moreEmojiBtn) {
+      toggleEmojiPopover(false);
+    }
+  });
+
+  // Suzi / proširi listu korisnika (fokus na glavnu sobu)
+  function toggleSidebarNarrow() {
+    userSidebar.classList.toggle('narrow');
+  }
+
+  document.getElementById('toggleSidebarBtn').addEventListener('click', toggleSidebarNarrow);
+
+  // Odabir moda prijave
+  document.querySelectorAll('.tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentMode = btn.dataset.mode;
+      document.getElementById('passwordInput').style.display = (currentMode === 'login' || currentMode === 'register') ? 'block' : 'none';
+      document.getElementById('adminPassInput').style.display = (currentMode === 'admin') ? 'block' : 'none';
+      document.getElementById('authError').textContent = '';
+    });
+  });
+
+  // Slanje prijave
+  document.getElementById('authForm').addEventListener('submit', e => {
+    e.preventDefault();
+    isManualLogout = false;
+    const creds = {
+      mode: currentMode,
+      username: document.getElementById('usernameInput').value,
+      password: document.getElementById('passwordInput').value,
+      adminPass: document.getElementById('adminPassInput').value
+    };
+    sessionStorage.setItem('chatCreds', JSON.stringify(creds));
+    socket.emit('auth', creds);
+  });
+
+  // Automatski silent reconnect kad se korisnik vrati na mobitelu
+  function attemptAutoReconnect() {
+    if (isManualLogout) return;
+    const saved = sessionStorage.getItem('chatCreds');
+    if (saved && socket.connected) {
+      try {
+        const creds = JSON.parse(saved);
+        socket.emit('auth', { ...creds, silent: true });
+      } catch (e) {}
+    }
+  }
+
+  socket.on('connect', () => {
+    if (isLoggedIn) {
+      attemptAutoReconnect();
+    }
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isLoggedIn && !isManualLogout) {
+      if (!socket.connected) {
+        socket.connect();
+      } else {
+        attemptAutoReconnect();
+      }
+    }
+  });
+
+  socket.on('authError', err => {
+    document.getElementById('authError').textContent = err;
+    if (!isLoggedIn) {
+      sessionStorage.removeItem('chatCreds');
+    }
+  });
+
+  socket.on('loginSuccess', ({ id, isAdmin, silent }) => {
+    myId = id;
+    amIAdmin = isAdmin;
+    isLoggedIn = true;
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('chatScreen').style.display = 'flex';
+    // Pri svakom svježem ulasku lista korisnika je u punoj širini
+    if (!silent) {
+      userSidebar.classList.remove('narrow');
+    }
+    if (isAdmin) {
+      document.getElementById('adminBtn').style.display = 'inline-block';
+      document.getElementById('clearBtn').style.display = 'inline-block';
+    }
+  });
+
+  // Gumb Glavna soba: ako smo u PM-u prebaci u glavnu sobu; ako smo već u glavnoj sobi, suzi/proširi listu korisnika
+  document.getElementById('tab-public').addEventListener('click', () => {
+    if (activeTab === 'public') {
+      toggleSidebarNarrow();
+    } else {
+      switchTab('public');
+    }
+  });
+
+  // Izlaz / odjava
+  document.getElementById('logoutBtn').addEventListener('click', () => {
+    isManualLogout = true;
+    isLoggedIn = false;
+    sessionStorage.removeItem('chatCreds');
+    socket.emit('manualLogout');
+    location.reload();
+  });
+
+  // Prebacivanje između glavne sobe i privatnih poruka
+  function switchTab(tabId) {
+    activeTab = tabId;
+    document.querySelectorAll('.room-btn').forEach(b => b.classList.remove('active'));
+    const tabBtn = document.getElementById('tab-' + tabId);
+    if (tabBtn) {
+      tabBtn.classList.add('active');
+      unreadCounts[tabId] = 0;
+      const badge = tabBtn.querySelector('.badge');
+      if (badge) badge.remove();
+    }
+
+    document.getElementById('box-public').style.display = (tabId === 'public') ? 'flex' : 'none';
+    document.querySelectorAll('.pm-box').forEach(box => {
+      box.style.display = (box.id === 'box-' + tabId) ? 'flex' : 'none';
+    });
+
+    const activeBox = document.getElementById('box-' + tabId);
+    if (activeBox) activeBox.scrollTop = activeBox.scrollHeight;
+  }
+
+  function ensurePrivateRoom(userId, userName) {
+    if (userId === myId) return;
+    if (!document.getElementById('tab-' + userId)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'room-btn';
+      btn.id = 'tab-' + userId;
+      btn.textContent = userName;
+      btn.addEventListener('click', () => switchTab(userId));
+      document.getElementById('roomTabs').appendChild(btn);
+
+      const box = document.createElement('div');
+      box.className = 'messages pm-box';
+      box.id = 'box-' + userId;
+      box.style.display = 'none';
+      document.getElementById('privateBoxes').appendChild(box);
+    }
+  }
+
+  function appendMessage(boxId, htmlContent) {
+    const box = document.getElementById(boxId);
+    if (!box) return;
+    const isNearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    const div = document.createElement('div');
+    div.innerHTML = htmlContent;
+    while (div.firstChild) {
+      box.appendChild(div.firstChild);
+    }
+    if (isNearBottom) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }
+
+  socket.on('sys', text => {
+    appendMessage('box-public', `<div class="sys-msg">${text}</div>`);
+  });
+
+  socket.on('pubMsg', m => {
+    const badge = m.isAdmin ? '<span class="tag admin">Admin</span>' : (m.isReg ? '<span class="tag reg">Član</span>' : '');
+    const html = `
+      <div class="msg">
+        <div class="meta">
+          <strong style="color:${m.color}">${m.name}</strong>
+          ${badge}
+          <span class="time">${m.time}</span>
+        </div>
+        <div>${m.text}</div>
+      </div>`;
+    appendMessage('box-public', html);
+  });
+
+  socket.on('prvMsg', p => {
+    const otherId = (p.fromId === myId) ? p.toId : p.fromId;
+    const otherName = (p.fromId === myId) ? p.toName : p.fromName;
+    ensurePrivateRoom(otherId, otherName);
+
+    const html = `
+      <div class="msg">
+        <div class="meta">
+          <strong style="color:${p.color}">${p.fromName}</strong>
+          <span class="time">${p.time}</span>
+        </div>
+        <div>${p.text}</div>
+      </div>`;
+    appendMessage('box-' + otherId, html);
+
+    if (activeTab !== otherId) {
+      unreadCounts[otherId] = (unreadCounts[otherId] || 0) + 1;
+      const tabBtn = document.getElementById('tab-' + otherId);
+      if (tabBtn) {
+        let badge = tabBtn.querySelector('.badge');
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'badge';
+          tabBtn.appendChild(badge);
+        }
+        badge.textContent = unreadCounts[otherId];
+      }
+    }
+  });
+
+  document.getElementById('msgForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const val = msgInput.value;
+    if (!val.trim()) return;
+    if (activeTab === 'public') {
+      socket.emit('pubMsg', val);
+    } else {
+      socket.emit('prvMsg', { to: activeTab, m: val });
+    }
+    msgInput.value = '';
+    toggleEmojiPopover(false);
+  });
+
+  socket.on('userList', list => {
+    document.getElementById('userCount').textContent = list.length;
+    const ul = document.getElementById('userList');
+    ul.innerHTML = '';
+    list.forEach(u => {
+      const item = document.createElement('div');
+      item.className = 'user-item';
+
+      const topRow = document.createElement('div');
+      topRow.className = 'user-row-top';
+
+      const info = document.createElement('div');
+      info.className = 'user-info';
+      info.style.color = u.color;
+      info.title = u.name;
+      const roleTag = u.isAdmin ? '<span class="tag admin">A</span>' : (u.isReg ? '<span class="tag reg">Č</span>' : '');
+      info.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;">${u.name}</span> ${roleTag}`;
+      if (u.id !== myId) {
+        info.addEventListener('click', () => {
+          ensurePrivateRoom(u.id, u.name);
+          switchTab(u.id);
+        });
+      }
+      topRow.appendChild(info);
+      item.appendChild(topRow);
+
+      if (u.id !== myId) {
+        const actions = document.createElement('div');
+        actions.className = 'user-actions';
+
+        const pmBtn = document.createElement('button');
+        pmBtn.type = 'button';
+        pmBtn.className = 'mini-btn btn-pm';
+        pmBtn.textContent = 'PM';
+        pmBtn.addEventListener('click', () => {
+          ensurePrivateRoom(u.id, u.name);
+          switchTab(u.id);
+        });
+        actions.appendChild(pmBtn);
+
+        if (amIAdmin && !u.isAdmin) {
+          const kickBtn = document.createElement('button');
+          kickBtn.type = 'button';
+          kickBtn.className = 'mini-btn btn-kick';
+          kickBtn.textContent = 'Kick';
+          kickBtn.addEventListener('click', () => socket.emit('adminCmd', { act: 'kick', id: u.id }));
+
+          const banBtn = document.createElement('button');
+          banBtn.type = 'button';
+          banBtn.className = 'mini-btn btn-ban';
+          banBtn.textContent = 'Ban';
+          banBtn.addEventListener('click', () => socket.emit('adminCmd', { act: 'ban', id: u.id }));
+
+          actions.append(kickBtn, banBtn);
+        }
+        item.appendChild(actions);
+      }
+
+      ul.appendChild(item);
+    });
+  });
+
+  // Admin kontrole
+  document.getElementById('clearBtn').addEventListener('click', () => socket.emit('adminCmd', { act: 'clear' }));
+  socket.on('clear', () => { document.getElementById('box-public').innerHTML = ''; });
+
+  document.getElementById('adminBtn').addEventListener('click', () => {
+    document.getElementById('adminModal').style.display = 'flex';
+    socket.emit('getAdmin');
+  });
+
+  window.adminAction = (act, targetIp, key) => {
+    socket.emit('adminCmd', { act, targetIp, key });
+  };
+
+  socket.on('adminData', data => {
+    const body = document.getElementById('adminBody');
+    let html = '<div class="admin-sec"><h4>Banani korisnici (IP)</h4>';
+    if (!data.banned.length) html += '<div style="font-size:12px;color:#6c7086;">Nema bananih korisnika.</div>';
+    data.banned.forEach(b => {
+      html += `<div class="admin-row"><span>${b.name} (${b.type}) - ${b.time}</span><button type="button" class="mini-btn" style="background:#a6e3a1;color:#11111b;" onclick="adminAction('unban','${b.ip}')">Unban</button></div>`;
+    });
+    html += '</div><div class="admin-sec"><h4>Kickani korisnici (10 min)</h4>';
+    if (!data.kicked.length) html += '<div style="font-size:12px;color:#6c7086;">Nema kickanih korisnika.</div>';
+    data.kicked.forEach(k => {
+      html += `<div class="admin-row"><span>${k.name} (${k.type}) - ${k.time}</span><button type="button" class="mini-btn" style="background:#a6e3a1;color:#11111b;" onclick="adminAction('unkick','${k.ip}')">Unkick</button></div>`;
+    });
+    html += '</div><div class="admin-sec"><h4>Registrirani računi</h4>';
+    if (!data.reg.length) html += '<div style="font-size:12px;color:#6c7086;">Nema registriranih članova.</div>';
+    data.reg.forEach(r => {
+      html += `<div class="admin-row"><span>${r.name} (reg: ${r.time})</span><button type="button" class="mini-btn btn-ban" onclick="adminAction('delReg',null,'${r.key}')">Obriši</button></div>`;
+    });
+    html += '</div>';
+    body.innerHTML = html;
+  });
+
+  socket.on('kicked', reason => {
+    isManualLogout = true;
+    isLoggedIn = false;
+    sessionStorage.removeItem('chatCreds');
+    alert(reason);
+    location.reload();
+  });
+</script>
+</body>
+</html>
