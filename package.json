@@ -1,0 +1,13 @@
+{
+  "name": "balkanci-chat",
+  "version": "4.2.0",
+  "description": "Balkanci Chat v4.2 - Stabilni chat s mini-playerom, PVT obavijestima i admin kontrolama",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2"
+  }
+}
