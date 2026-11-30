@@ -149,9 +149,7 @@ app.get('/icon.svg', (req, res) => {
   </svg>`);
 });
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
+app.use(express.static(__dirname));
 
 const onlineUsers = new Map();       // socketId -> userObj
 const pendingDisconnects = new Map(); // lowerName -> timeout
@@ -232,7 +230,8 @@ function pushPvtHistory(a, b, item) {
 function cleanupGuestPvts(guestName) {
   const lower = guestName.toLowerCase();
   for (const key of Array.from(pvtHistory.keys())) {
-    if (key.split('::').includes(lower)) {
+    const parts = key.split('::');
+    if (parts.includes(lower)) {
       pvtHistory.delete(key);
     }
   }
@@ -255,6 +254,7 @@ function sendAdminState(socket) {
 
 io.on('connection', (socket) => {
   const ip = getClientIp(socket);
+
   socket.emit('pinnedNotice', store.pinnedNotice);
 
   function completeJoin({ mode, name, password, color, status, isResume }) {
@@ -414,7 +414,8 @@ io.on('connection', (socket) => {
   socket.on('pubMsg', ({ text, replyTo }) => {
     const u = onlineUsers.get(socket.id);
     if (!u) return;
-    if (mutedUsers.has(u.name.toLowerCase())) {
+    const lower = u.name.toLowerCase();
+    if (mutedUsers.has(lower)) {
       socket.emit('sysNotice', 'Utišani ste (Mute) i ne možete slati poruke.');
       return;
     }
@@ -443,7 +444,11 @@ io.on('connection', (socket) => {
 
   socket.on('pubImg', ({ image, replyTo }) => {
     const u = onlineUsers.get(socket.id);
-    if (!u || mutedUsers.has(u.name.toLowerCase())) return;
+    if (!u) return;
+    if (mutedUsers.has(u.name.toLowerCase())) {
+      socket.emit('sysNotice', 'Utišani ste (Mute).');
+      return;
+    }
     if (!image || typeof image !== 'string' || !image.startsWith('data:image/')) return;
     if (image.length > 6 * 1024 * 1024) {
       socket.emit('sysNotice', 'Slika je prevelika (maksimalno 4 MB).');
@@ -466,7 +471,11 @@ io.on('connection', (socket) => {
 
   socket.on('pubVoice', ({ audio, duration, replyTo }) => {
     const u = onlineUsers.get(socket.id);
-    if (!u || mutedUsers.has(u.name.toLowerCase())) return;
+    if (!u) return;
+    if (mutedUsers.has(u.name.toLowerCase())) {
+      socket.emit('sysNotice', 'Utišani ste (Mute).');
+      return;
+    }
     if (!audio || typeof audio !== 'string' || !audio.startsWith('data:audio/')) return;
     const msg = {
       id: 'voc-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
@@ -492,7 +501,8 @@ io.on('connection', (socket) => {
 
     if (!target || target === 'main') {
       const msg = mainHistory.find(m => m.id === id && m.type === 'text');
-      if (!msg || msg.from !== u.name || Date.now() - msg.time > 60000) return;
+      if (!msg || msg.from !== u.name) return;
+      if (Date.now() - msg.time > 60000) return;
       msg.text = clean;
       msg.edited = true;
       io.emit('msgEdited', { target: 'main', id, text: clean });
@@ -500,7 +510,8 @@ io.on('connection', (socket) => {
       const key = pvtKey(u.name, target);
       const arr = pvtHistory.get(key) || [];
       const msg = arr.find(m => m.id === id && m.type === 'text');
-      if (!msg || msg.from !== u.name || Date.now() - msg.time > 60000) return;
+      if (!msg || msg.from !== u.name) return;
+      if (Date.now() - msg.time > 60000) return;
       msg.text = clean;
       msg.edited = true;
       socket.emit('msgEdited', { target, id, text: clean });
@@ -515,9 +526,10 @@ io.on('connection', (socket) => {
   socket.on('getPvtHistory', (peerName) => {
     const u = onlineUsers.get(socket.id);
     if (!u || !peerName) return;
+    const key = pvtKey(u.name, peerName);
     socket.emit('pvtHistory', {
       peer: peerName,
-      messages: pvtHistory.get(pvtKey(u.name, peerName)) || []
+      messages: pvtHistory.get(key) || []
     });
   });
 
@@ -796,5 +808,5 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Balkanci Chat v8.0 pokrenut na portu ${PORT}`);
+  console.log(`Balkanci Chat v8.1 pokrenut na portu ${PORT}`);
 });

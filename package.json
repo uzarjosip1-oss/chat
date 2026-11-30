@@ -1,7 +1,7 @@
 {
   "name": "balkanci-chat",
-  "version": "8.0.0",
-  "description": "Balkanci Chat v8.0 - 3 datoteke (package.json, server.js, index.html)",
+  "version": "8.1.0",
+  "description": "Balkanci Chat v8.1",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
