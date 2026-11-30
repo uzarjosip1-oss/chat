@@ -18,8 +18,22 @@ body.light {
   --muted: #5c667a;
   --accent: #2563eb;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-html, body { background: var(--bg); color: var(--text); height: 100dvh; max-height: 100dvh; overflow: hidden; overscroll-behavior: none; display: flex; flex-direction: column; }
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+}
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  display: flex;
+  flex-direction: column;
+}
 
 /* PRIJAVA */
 #loginScreen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
@@ -68,7 +82,7 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .room-box { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; display: none; flex-direction: column; gap: 8px; -webkit-overflow-scrolling: touch; }
 .room-box.active { display: flex; }
 
-/* PORUKE I CITATI (REPLY + MINIJATURE SLIKA I VIDEA) */
+/* PORUKE I CITATI (REPLY + MINIJATURE) */
 .msg { background: var(--card); padding: 8px 11px; border-radius: 8px; line-height: 1.4; font-size: 14px; word-break: break-word; border-left: 3px solid transparent; }
 .msg.mentioned { border-left-color: #ff8c00; background: rgba(255, 140, 0, 0.14); }
 .msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -83,15 +97,13 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 
 .reply-quote { background: rgba(137, 180, 250, 0.12); border-left: 3px solid var(--accent); padding: 5px 8px; border-radius: 4px; font-size: 12px; color: var(--muted); margin-bottom: 5px; display: flex; align-items: center; gap: 8px; }
 .reply-quote b { color: var(--text); }
-.reply-quote-text { min-width: 0; flex: 1; word-break: break-word; }
-.reply-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); flex-shrink: 0; cursor: pointer; background: #000; }
+.reply-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 5px; border: 1px solid var(--border); flex-shrink: 0; cursor: pointer; }
+.reply-bar-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); flex-shrink: 0; }
 
 /* DONJI DOK PREKO CIJELE ŠIRINE ZASLONA */
 .bottom-dock { width: 100%; flex-shrink: 0; display: flex; flex-direction: column; background: var(--panel); z-index: 20; }
 
 #replyBar { display: none; background: var(--card); border-top: 1px solid var(--border); padding: 6px 10px; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
-.reply-bar-info { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reply-bar-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); flex-shrink: 0; background: #000; }
 #replyBar button { background: transparent; border: none; color: #ff3b30; font-weight: bold; cursor: pointer; font-size: 14px; flex-shrink: 0; }
 
 /* YOUTUBE, SLIKE I GLASOVNE PORUKE */
@@ -142,7 +154,7 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .emoji-wrap { width: 100%; background: var(--panel); border-top: 1px solid var(--border); padding: 6px 8px; position: relative; }
 .quick-emojis { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; overflow-x: auto; scrollbar-width: none; }
 .quick-emojis::-webkit-scrollbar { display: none; }
-.em-btn { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 17px; cursor: pointer; flex-shrink: 0; }
+.em-btn { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 18px; line-height: 1.1; cursor: pointer; flex-shrink: 0; font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
 .em-more { background: var(--btn); color: var(--accent); border: none; border-radius: 6px; padding: 6px 9px; font-size: 12px; font-weight: bold; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
 #emojiPopup { display: none; position: absolute; bottom: 100%; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); max-height: 280px; overflow-y: auto; flex-direction: column; z-index: 50; box-shadow: 0 -6px 20px rgba(0,0,0,0.5); }
 #emojiPopup.open { display: flex; }
@@ -154,7 +166,7 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .input-bar { width: 100%; background: var(--panel); padding: 8px; display: flex; gap: 6px; border-top: 1px solid var(--border); align-items: center; }
 .img-btn { background: var(--btn); color: var(--text); border: none; padding: 10px; border-radius: 8px; font-size: 16px; cursor: pointer; flex-shrink: 0; }
 .img-btn.recording { background: #ff3b30; color: #fff; font-size: 12px; font-weight: bold; animation: pulse 1s infinite; }
-#msgInput { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 16px; min-width: 0; }
+#msgInput { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 16px; min-width: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
 #sendBtn { background: var(--accent); color: #fff; border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; flex-shrink: 0; }
 
 /* MODALI I LIGHTBOX */
