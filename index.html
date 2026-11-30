@@ -2,12 +2,12 @@
 <html lang="hr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#181825" />
   <title>Balkanci Chat</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/style.css?v=7.6" />
+  <link rel="stylesheet" href="/style.css?v=7.7" />
 </head>
 <body>
 
@@ -17,9 +17,9 @@
       <div id="connStatus">● Povezivanje...</div>
       <div class="modes">
         <button type="button" class="active" data-mode="guest" onclick="setMode('guest', this)">Gost</button>
-        <button type="button" data-mode="login" onclick="setMode('login', this)">Prijava</button>
-        <button type="button" data-mode="register" onclick="setMode('register', this)">Registracija</button>
-        <button type="button" data-mode="admin" onclick="setMode('admin', this)">Admin</button>
+        <button type="button" class="mode-btn" data-mode="login" onclick="setMode('login', this)">Prijava</button>
+        <button type="button" class="mode-btn" data-mode="register" onclick="setMode('register', this)">Registracija</button>
+        <button type="button" class="mode-btn" data-mode="admin" onclick="setMode('admin', this)">Admin</button>
       </div>
       <input id="inpName" type="text" maxlength="20" placeholder="Nadimak..." autocomplete="off" />
       <input id="inpPass" type="password" maxlength="40" placeholder="Lozinka..." style="display:none;" />
@@ -55,31 +55,10 @@
     <div class="main-area">
       <div class="rooms-wrap" id="roomsWrap">
         <div id="pinnedNoticeBar" style="display:none;">
-          <span class="pin-content">📌 <span id="pinnedNoticeText"></span></span>
+          <span>📌 <span id="pinnedNoticeText"></span></span>
           <button type="button" id="btnUnpinBar" onclick="clearPinnedNotice()" style="display:none;">✕</button>
         </div>
-
         <div id="room-main" class="room-box active"></div>
-        <div id="typingBar"></div>
-
-        <div class="emoji-wrap" id="emojiWrap">
-          <div id="emojiPopup">
-            <div class="em-pop-hdr">
-              <span>Odaberi smajli</span>
-              <button type="button" class="hdr-btn" onclick="closeEmojiPopup()">✕ Zatvori</button>
-            </div>
-            <div class="em-pop-body" id="emojiPopBody"></div>
-          </div>
-          <div class="quick-emojis" id="quickEmojis"></div>
-        </div>
-
-        <div class="input-bar">
-          <button type="button" class="img-btn" onclick="document.getElementById('imgInput').click()" title="Pošalji sliku">📷</button>
-          <input type="file" id="imgInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)" />
-          <button type="button" class="img-btn" id="voiceBtn" onclick="toggleVoiceRecord()" title="Glasovna poruka">🎤</button>
-          <input id="msgInput" type="text" maxlength="800" placeholder="Napiši poruku, @ime ili zalijepi link..." autocomplete="off" />
-          <button type="button" id="sendBtn" onclick="sendMsg()">Pošalji</button>
-        </div>
       </div>
 
       <aside id="userSidebar">
@@ -89,6 +68,30 @@
         </div>
         <div id="userList"></div>
       </aside>
+    </div>
+
+    <div class="bottom-dock" id="bottomDock">
+      <div id="typingBar"></div>
+      <div id="replyBar" style="display:none;"></div>
+
+      <div class="emoji-wrap" id="emojiWrap">
+        <div id="emojiPopup">
+          <div class="em-pop-hdr">
+            <span>Odaberi smajli</span>
+            <button type="button" class="hdr-btn" onclick="closeEmojiPopup()">✕ Zatvori</button>
+          </div>
+          <div class="em-pop-body" id="emojiPopBody"></div>
+        </div>
+        <div class="quick-emojis" id="quickEmojis"></div>
+      </div>
+
+      <div class="input-bar">
+        <button type="button" class="img-btn" onclick="document.getElementById('imgInput').click()" title="Pošalji sliku">📷</button>
+        <input type="file" id="imgInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)" />
+        <button type="button" class="img-btn" id="voiceBtn" onclick="toggleVoiceRecord()" title="Glasovna poruka">🎤</button>
+        <input id="msgInput" type="text" maxlength="800" placeholder="Napiši poruku, @ime ili zalijepi link..." autocomplete="off" />
+        <button type="button" id="sendBtn" onclick="sendMsg()">Pošalji</button>
+      </div>
     </div>
   </div>
 
@@ -166,6 +169,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=7.6"></script>
+  <script src="/app.js?v=7.7"></script>
 </body>
 </html>

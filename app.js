@@ -33,6 +33,32 @@ function toggleTheme() {
   if (btnT) btnT.textContent = isLight ? '🌙' : '☀️';
 }
 
+function scrollActiveRoomToBottom() {
+  const box = document.getElementById('room-' + activeRoom);
+  if (box) {
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+// Stabilan prikaz u PVT-u i glavnoj sobi kada se na mobitelu otvori tipkovnica
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', () => {
+    const chat = document.getElementById('chatScreen');
+    if (chat && chat.style.display === 'flex') {
+      chat.style.height = window.visualViewport.height + 'px';
+      window.scrollTo(0, 0);
+      setTimeout(scrollActiveRoomToBottom, 50);
+    }
+  });
+}
+
+document.getElementById('msgInput')?.addEventListener('focus', () => {
+  setTimeout(() => {
+    window.scrollTo(0, 0);
+    scrollActiveRoomToBottom();
+  }, 150);
+});
+
 function renderColorGrid(containerId, onPick) {
   const box = document.getElementById(containerId);
   if (!box) return;
@@ -76,7 +102,7 @@ function initEmojis() {
   const pBody = document.getElementById('emojiPopBody');
   if (!qBox || !pBody) return;
   const isMobile = window.innerWidth <= 700;
-  const listToShow = isMobile ? QUICK_EMOJIS.slice(0, 8) : QUICK_EMOJIS;
+  const listToShow = isMobile ? QUICK_EMOJIS.slice(0, 9) : QUICK_EMOJIS;
 
   listToShow.forEach(e => {
     const b = document.createElement('button');
@@ -85,7 +111,7 @@ function initEmojis() {
     qBox.appendChild(b);
   });
   const more = document.createElement('button');
-  more.className = 'em-more'; more.textContent = '😊 Više (300+)';
+  more.className = 'em-more'; more.textContent = '😊 Više';
   more.onclick = e => { e.stopPropagation(); document.getElementById('emojiPopup')?.classList.toggle('open'); };
   qBox.appendChild(more);
 
@@ -150,7 +176,7 @@ function setMode(mode, btn) {
   if (mode === 'admin' && name && !name.value) name.value = 'Admin';
 }
 
-// PRIKVAČENA OBAVIJEST (SKRIVENA DOK SE NE ZADA, ŠIRINA MAIN PROZORA)
+// PRIKVAČENA OBAVIJEST (SKRIVENA DOK SE NE ZADA I VIDLJIVA SAMO U GLAVNOJ SOBI)
 function extractNoticeText(raw) {
   if (!raw) return '';
   if (typeof raw === 'string') {
@@ -168,11 +194,11 @@ function applyPinnedNotice(raw) {
   const bar = document.getElementById('pinnedNoticeBar');
   const txt = document.getElementById('pinnedNoticeText');
   if (!bar || !txt) return;
-  if (currentPinnedNotice) {
+  if (currentPinnedNotice && activeRoom === 'main') {
     txt.textContent = currentPinnedNotice;
-    bar.style.display = activeRoom === 'main' ? 'flex' : 'none';
+    bar.style.display = 'flex';
   } else {
-    txt.textContent = '';
+    txt.textContent = currentPinnedNotice || '';
     bar.style.display = 'none';
   }
 }
@@ -241,7 +267,9 @@ function enterChat() {
     selectedColor = me.color || selectedColor;
     sessionStorage.setItem('chatUser', JSON.stringify(me));
     document.getElementById('loginScreen').style.display = 'none';
-    document.getElementById('chatScreen').style.display = 'flex';
+    const chat = document.getElementById('chatScreen');
+    chat.style.display = 'flex';
+    if (window.visualViewport) chat.style.height = window.visualViewport.height + 'px';
     updateRoleUI();
     applyPinnedNotice(res.pinnedNotice);
     renderMainHistory(res.history || res.mainHistory);
@@ -399,16 +427,15 @@ function openRoom(roomId) {
   cancelReply();
   document.getElementById('typingBar').style.display = 'none';
   closeEmojiPopup();
+  applyPinnedNotice(currentPinnedNotice);
 
   document.querySelectorAll('.room-box').forEach(r => r.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
 
   const box = document.getElementById('room-' + roomId);
-  if (box) { box.classList.add('active'); box.scrollTop = box.scrollHeight; }
-
-  const pinBar = document.getElementById('pinnedNoticeBar');
-  if (pinBar) {
-    pinBar.style.display = (roomId === 'main' && currentPinnedNotice) ? 'flex' : 'none';
+  if (box) {
+    box.classList.add('active');
+    setTimeout(() => { box.scrollTop = box.scrollHeight; }, 30);
   }
 
   if (roomId === 'main') {
@@ -453,15 +480,11 @@ function setReply(author, previewText) {
     snippet: cleanPreview
   };
   let bar = document.getElementById('replyBar');
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'replyBar';
-    const inpBar = document.querySelector('.input-bar');
-    inpBar.parentNode.insertBefore(bar, inpBar);
+  if (bar) {
+    bar.innerHTML = `<span>↩️ Odgovor za <b>${escHtml(currentReply.author)}</b>: "${escHtml(currentReply.text)}"</span><button onclick="cancelReply()" title="Odustani">✕</button>`;
+    bar.style.display = 'flex';
   }
-  bar.innerHTML = `<span>↩️ Odgovor za <b>${escHtml(currentReply.author)}</b>: "${escHtml(currentReply.text)}"</span><button onclick="cancelReply()" title="Odustani">✕</button>`;
-  bar.style.display = 'flex';
-  document.getElementById('msgInput').focus();
+  document.getElementById('msgInput')?.focus();
 }
 
 function cancelReply() {
@@ -493,6 +516,7 @@ function sendMsg() {
   }
   inp.value = '';
   cancelReply();
+  setTimeout(scrollActiveRoomToBottom, 50);
 }
 
 function mentionUser(name) {
@@ -518,9 +542,9 @@ function renderPubMessage(data, silent = false) {
   const box = document.getElementById('room-main');
   const isMine = me && data.from.toLowerCase() === me.name.toLowerCase();
   const isMentioned = me && !isMine && data.html.toLowerCase().includes('@' + me.name.toLowerCase());
+  const canDeleteMedia = isMine || me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod);
 
   const div = document.createElement('div');
-  const canDeleteMedia = isMine || me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod);
   div.className = 'msg' + (isMentioned ? ' mentioned' : '') + (canDeleteMedia ? ' can-del-img' : '');
   if (data.msgId) div.setAttribute('data-row-msgid', data.msgId);
 
@@ -548,7 +572,7 @@ function renderPubMessage(data, silent = false) {
   repBtn.onclick = () => setReply(data.from, preview);
   actionsSpan.appendChild(repBtn);
 
-  // Admin može brisati sve, Moderator može brisati SVOJE vlastite postove + postove običnih korisnika
+  // Admin može brisati sve; Moderator može brisati svoje i poruke običnih korisnika (ne Admina i drugih Modova)
   const canDeleteThis = me?.isAdmin || (me?.isMod && (isMine || (!data.isAdmin && !data.isMod)));
   if (canDeleteThis && data.msgId) {
     const delBtn = document.createElement('button');
@@ -842,7 +866,7 @@ socket.on('voiceDeleted', data => {
   });
 });
 
-// KORISNICI, STATUSI I ULOGE (ČIST POPIS KORISNIKA, MOD UNUTAR ADMIN PANELA)
+// KORISNICI, STATUSI I ULOGE (ADMIN + MODERATOR)
 socket.on('userList', list => {
   onlineUsers = Array.isArray(list) ? list : [];
   renderUsers();
@@ -978,4 +1002,4 @@ socket.on('adminData', data => {
 });
 
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }
+function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
