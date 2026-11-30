@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#181825" />
+  <meta name="theme-color" content="#11111b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Balkanci Chat</title>
-  <link rel="stylesheet" href="/style.css?v=7.0" />
   <script src="/socket.io/socket.io.js"></script>
+  <link rel="stylesheet" href="/style.css?v=7.1" />
 </head>
 <body>
 
@@ -41,6 +41,7 @@
         <button class="hdr-btn" onclick="openColorModal()" title="Promijeni boju nadimka">Boja</button>
         <button id="btnTheme" class="hdr-btn" onclick="toggleTheme()" title="Bijela / Tamna pozadina">☀️</button>
         <button id="btnSound" class="hdr-btn" onclick="toggleSound()" title="Zvuk obavijesti">🔔</button>
+        <button id="btnPinNotice" class="hdr-btn" style="display:none;" onclick="openPinModal()" title="Prikvačena obavijest">📌</button>
         <button id="btnClearMain" class="hdr-btn warn" style="display:none;" onclick="clearMainRoom()">🧹 Očisti</button>
         <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">👑 Admin</button>
         <button class="hdr-btn danger" onclick="logout()">Odjava</button>
@@ -49,6 +50,11 @@
         <button id="tabMain" class="tab active" onclick="openRoom('main')">Glavna soba</button>
       </div>
     </header>
+
+    <div id="pinnedBanner">
+      <span id="pinnedText"></span>
+      <button id="btnUnpinBanner" class="hdr-btn danger" style="display:none;padding:2px 6px;font-size:11px;" onclick="clearPinNotice()">✕</button>
+    </div>
 
     <div id="miniPlayer">
       <div id="miniFrameWrap"></div>
@@ -63,7 +69,7 @@
       <aside id="userSidebar">
         <div class="sidebar-hdr">
           <span id="userCount">Online (0)</span>
-          <button class="sb-toggle" onclick="toggleSidebarWidth()">⇄</button>
+          <button style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;" onclick="toggleSidebarWidth()">⇄</button>
         </div>
         <div id="userList"></div>
       </aside>
@@ -73,7 +79,7 @@
 
     <div id="replyBar">
       <span id="replyPreview"></span>
-      <button class="hdr-btn danger" onclick="cancelReply()">✕</button>
+      <button class="hdr-btn danger" style="padding:2px 7px;font-size:11px;" onclick="cancelReply()">✕</button>
     </div>
 
     <div class="emoji-wrap" id="emojiWrap">
@@ -98,6 +104,14 @@
 
   <div id="lightbox" onclick="this.style.display='none'">
     <img id="lightboxImg" src="" />
+  </div>
+
+  <div id="pinModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+      <h3>📌 Prikvačena obavijest <button class="hdr-btn danger" onclick="document.getElementById('pinModal').style.display='none'">✕</button></h3>
+      <input id="inpPinNotice" type="text" placeholder="Upiši obavijest na vrhu sobe (ostavi prazno za brisanje)" maxlength="140" />
+      <button class="btn-enter" onclick="savePinNotice()">Spremi obavijest</button>
+    </div>
   </div>
 
   <div id="statusModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
@@ -130,6 +144,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=7.0"></script>
+  <script src="/app.js?v=7.1"></script>
 </body>
 </html>
