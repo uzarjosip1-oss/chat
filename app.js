@@ -150,7 +150,6 @@ function setMode(mode, btn) {
   if (mode === 'admin' && name && !name.value) name.value = 'Admin';
 }
 
-// PRIKVAČENA OBAVIJEST (SKRIVENA DOK SE NE ZADA)
 function extractNoticeText(raw) {
   if (!raw) return '';
   if (typeof raw === 'string') {
@@ -429,7 +428,6 @@ function closePvt(e, roomId) {
   if (activeRoom === roomId) openRoom('main');
 }
 
-// CITIRANJE / ODGOVOR NA PORUKU
 function extractMessagePreview(html) {
   const tmp = document.createElement('div');
   tmp.innerHTML = html || '';
@@ -646,7 +644,6 @@ socket.on('typing', data => {
   }
 });
 
-// SLIKE IZ GALERIJE
 function handleImageSelect(e) {
   const file = e.target.files?.[0];
   if (!file || !me) return;
@@ -696,7 +693,6 @@ function openLightbox(src) {
   document.getElementById('lightbox').style.display = 'flex';
 }
 
-// UNIVERZALNE WAV GLASOVNE PORUKE (MOBITEL + PC)
 let audioCtx = null;
 let micStream = null;
 let scriptNode = null;
@@ -835,8 +831,11 @@ socket.on('voiceDeleted', data => {
   });
 });
 
-// KORISNICI, STATUSI I ULOGE (ADMIN + MODERATOR)
-socket.on('userList', list => { onlineUsers = list; renderUsers(); });
+socket.on('userList', list => {
+  onlineUsers = Array.isArray(list) ? list : [];
+  renderUsers();
+  refreshOnlineModSelect();
+});
 
 function renderUsers() {
   const cntEl = document.getElementById('userCount');
@@ -880,7 +879,7 @@ function renderUsers() {
 
     const isSelf = me && u.name.toLowerCase() === me.name.toLowerCase();
     const canAdminControl = me?.isAdmin && !isSelf && !u.isAdmin;
-    const canModControl = me?.isMod && !isSelf && !u.isAdmin && !u.isMod;
+    const canModControl = me?.isMod && !me?.isAdmin && !isSelf && !u.isAdmin && !u.isMod;
 
     if (canAdminControl || canModControl) {
       const adm = document.createElement('div');
@@ -889,8 +888,7 @@ function renderUsers() {
       const mLbl = u.isMuted ? 'Unmute' : 'Mute';
       let btnsHtml = `<button class="mute" onclick="admAct('${mAct}','${escAttr(u.name)}')">${mLbl}</button><button onclick="admAct('kick','${escAttr(u.name)}')">Kick</button>`;
       if (canAdminControl) {
-        const modLbl = u.isMod ? '-Mod' : '+Mod';
-        btnsHtml += `<button class="ban" onclick="admAct('ban','${escAttr(u.name)}')">Ban</button><button onclick="admAct('toggleMod','${escAttr(u.name)}')">${modLbl}</button>`;
+        btnsHtml += `<button class="ban" onclick="admAct('ban','${escAttr(u.name)}')">Ban</button>`;
       }
       adm.innerHTML = btnsHtml;
       item.appendChild(adm);
@@ -915,8 +913,35 @@ function clearMainRoom() {
 }
 
 function openAdminModal() {
+  refreshOnlineModSelect();
   socket.emit('getAdminData');
   document.getElementById('adminModal').style.display = 'flex';
+}
+
+function refreshOnlineModSelect() {
+  const sel = document.getElementById('selOnlineMod');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">-- Odaberi online korisnika --</option>';
+  onlineUsers.forEach(u => {
+    if (!u.isAdmin) {
+      const opt = document.createElement('option');
+      opt.value = u.name;
+      opt.textContent = (u.isMod ? '🛡️ ' : '') + u.name;
+      sel.appendChild(opt);
+    }
+  });
+  if (cur) sel.value = cur;
+}
+
+function assignModFromPanel() {
+  const sel = document.getElementById('selOnlineMod');
+  const inp = document.getElementById('inpModName');
+  const name = (inp?.value || sel?.value || '').trim();
+  if (!name) return;
+  socket.emit('adminAction', { type: 'toggleMod', name });
+  if (inp) inp.value = '';
+  if (sel) sel.value = '';
 }
 
 function admAct(type, name) { socket.emit('adminAction', { type, name }); }
@@ -933,12 +958,12 @@ socket.on('adminData', data => {
       el.appendChild(r);
     });
   };
+  fill('admMods', data.moderators || [], 'toggleMod', 'Ukloni Mod');
   fill('admMuted', data.muted || [], 'unmute', 'Unmute');
   fill('admBanned', data.banned || [], 'unban', 'Unban');
   fill('admKicked', data.kicked || [], 'unkick', 'Unkick');
-  fill('admMods', data.moderators || [], 'toggleMod', 'Ukloni Mod');
   fill('admReg', data.registered || [], 'delReg', 'Obriši');
 });
 
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
+function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }
