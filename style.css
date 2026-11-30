@@ -1,4 +1,4 @@
-    :root {
+:root {
       --bg: #11111b;
       --panel: #181825;
       --card: #1e1e2e;
@@ -32,8 +32,8 @@
     .login-card input { width: 100%; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 15px; }
     .color-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
     .color-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin-bottom: 14px; }
-    .c-dot { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
-    .c-dot.sel { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 2px #000; }
+    .c-dot { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform 0.12s; }
+    .c-dot.sel { border-color: #fff; transform: scale(1.18); box-shadow: 0 0 0 2px #000; }
     .btn-enter { width: 100%; padding: 12px; background: #2ecc71; color: #11111b; border: none; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; }
     #loginErr { color: #ff3b30; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
 
@@ -51,6 +51,11 @@
     .hdr-btn { background: var(--btn); color: var(--text); border: 1px solid var(--border); padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
     .hdr-btn.warn { background: #ff8c00; color: #11111b; border: none; font-weight: bold; }
     .hdr-btn.danger { background: #ff3b30; color: #fff; border: none; font-weight: bold; }
+
+    /* PRIKVAČENA OBAVIJEST */
+    #pinnedNoticeBar { display: none; background: rgba(137, 180, 250, 0.16); border-bottom: 1px solid var(--accent); padding: 7px 12px; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; flex-shrink: 0; }
+    #pinnedNoticeText { font-weight: 600; color: var(--text); word-break: break-word; }
+    #pinnedNoticeBar button { background: var(--btn); color: var(--text); border: 1px solid var(--border); padding: 2px 7px; border-radius: 4px; cursor: pointer; font-size: 11px; flex-shrink: 0; }
 
     /* MINI PLAYER */
     #miniPlayer { display: none; background: var(--panel); border-bottom: 1px solid var(--border); padding: 6px 10px; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
@@ -71,15 +76,15 @@
     .mention-tag { background: rgba(52, 152, 219, 0.22); color: var(--accent); padding: 1px 4px; border-radius: 4px; font-weight: bold; }
     .chat-link { color: var(--accent); text-decoration: underline; word-break: break-all; }
     .sys-msg { text-align: center; font-size: 12px; color: var(--muted); font-style: italic; padding: 2px 0; }
-    .del-msg-btn, .reply-msg-btn { background: transparent; border: none; cursor: pointer; font-size: 13px; padding: 2px 4px; opacity: 0.9; }
+    .del-msg-btn, .reply-msg-btn, .reply-btn { background: transparent; border: none; cursor: pointer; font-size: 13px; padding: 2px 4px; opacity: 0.9; }
     .del-msg-btn { color: #ff3b30; }
-    .reply-msg-btn { color: var(--accent); }
+    .reply-msg-btn, .reply-btn { color: var(--accent); }
 
     .reply-quote { background: rgba(137, 180, 250, 0.12); border-left: 3px solid var(--accent); padding: 5px 8px; border-radius: 4px; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
     .reply-quote b { color: var(--text); }
 
     #replyBar { display: none; background: var(--card); border-top: 1px solid var(--border); padding: 6px 10px; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
-    #replyBarText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #replyBar button { background: transparent; border: none; color: #ff3b30; font-weight: bold; cursor: pointer; font-size: 14px; }
 
     /* YOUTUBE, SLIKE I GLASOVNE PORUKE */
     .yt-box { margin-top: 6px; width: 100%; max-width: 420px; }
@@ -95,7 +100,7 @@
     .deleted-img-note { font-size: 12px; color: var(--muted); font-style: italic; padding: 4px 0; }
 
     /* LISTA KORISNIKA I STATUSI */
-    #userSidebar { width: 225px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s; }
+    #userSidebar { width: 235px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s; }
     #userSidebar.narrow { width: 84px; }
     .sidebar-hdr { padding: 8px; font-size: 12px; font-weight: bold; color: var(--muted); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
     #userList { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
@@ -106,10 +111,11 @@
     .u-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: bold; }
     .u-status { font-size: 11px; color: var(--muted); line-height: 1.25; word-break: break-word; }
     .pvt-badge { background: #ff8c00; color: #11111b; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 4px; flex-shrink: 0; }
-    .adm-mini { display: flex; gap: 3px; margin-top: 2px; }
-    .adm-mini button { flex: 1; font-size: 10px; padding: 2px 3px; border: none; border-radius: 4px; cursor: pointer; background: var(--btn); color: var(--text); }
+    .adm-mini { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+    .adm-mini button { flex: 1; font-size: 10px; padding: 2px 4px; border: none; border-radius: 4px; cursor: pointer; background: var(--btn); color: var(--text); }
     .adm-mini button.mute { background: #ff8c00; color: #11111b; font-weight: bold; }
     .adm-mini button.ban { background: #ff3b30; color: #fff; font-weight: bold; }
+    .adm-mini button.mod { background: #3498db; color: #fff; font-weight: bold; }
 
     /* PRILAGODBA ZA MOBITEL (DVOREDNO ZAGLAVLJE) */
     @media (max-width: 700px) {
@@ -118,7 +124,7 @@
       .hdr-controls::-webkit-scrollbar { display: none; }
       #tabs { width: 100%; border-top: 1px solid var(--border); padding-top: 5px; }
       .tab { padding: 8px 12px; font-size: 13px; }
-      #userSidebar { width: 142px; }
+      #userSidebar { width: 148px; }
       #userSidebar.narrow { width: 68px; }
       .yt-box { max-width: 100%; }
     }

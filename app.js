@@ -13,6 +13,7 @@ let onlineUsers = [];
 let soundEnabled = true;
 let typingTimeout = null;
 let currentReply = null;
+let currentPinnedNotice = '';
 
 const loadedPvtHistory = new Set();
 const pvtUnread = new Set();
@@ -21,17 +22,20 @@ sessionStorage.setItem('chatToken', sessionToken);
 
 if (localStorage.getItem('chatTheme') === 'light') {
   document.body.classList.add('light');
-  document.getElementById('btnTheme').textContent = '🌙';
+  const btnT = document.getElementById('btnTheme');
+  if (btnT) btnT.textContent = '🌙';
 }
 
 function toggleTheme() {
   const isLight = document.body.classList.toggle('light');
   localStorage.setItem('chatTheme', isLight ? 'light' : 'dark');
-  document.getElementById('btnTheme').textContent = isLight ? '🌙' : '☀️';
+  const btnT = document.getElementById('btnTheme');
+  if (btnT) btnT.textContent = isLight ? '🌙' : '☀️';
 }
 
 function renderColorGrid(containerId, onPick) {
   const box = document.getElementById(containerId);
+  if (!box) return;
   box.innerHTML = '';
   COLORS.forEach(c => {
     const d = document.createElement('div');
@@ -51,9 +55,11 @@ renderColorGrid('loginColorGrid', () => {});
 function openColorModal() {
   renderColorGrid('liveColorGrid', c => {
     socket.emit('changeColor', c);
-    document.getElementById('colorModal').style.display = 'none';
+    const cm = document.getElementById('colorModal');
+    if (cm) cm.style.display = 'none';
   });
-  document.getElementById('colorModal').style.display = 'flex';
+  const cm = document.getElementById('colorModal');
+  if (cm) cm.style.display = 'flex';
 }
 
 const QUICK_EMOJIS = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','👎','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
@@ -68,6 +74,7 @@ const EMOJI_CATS = [
 function initEmojis() {
   const qBox = document.getElementById('quickEmojis');
   const pBody = document.getElementById('emojiPopBody');
+  if (!qBox || !pBody) return;
   const isMobile = window.innerWidth <= 700;
   const listToShow = isMobile ? QUICK_EMOJIS.slice(0, 8) : QUICK_EMOJIS;
 
@@ -79,7 +86,7 @@ function initEmojis() {
   });
   const more = document.createElement('button');
   more.className = 'em-more'; more.textContent = '😊 Više (300+)';
-  more.onclick = e => { e.stopPropagation(); document.getElementById('emojiPopup').classList.toggle('open'); };
+  more.onclick = e => { e.stopPropagation(); document.getElementById('emojiPopup')?.classList.toggle('open'); };
   qBox.appendChild(more);
 
   EMOJI_CATS.forEach(cat => {
@@ -99,7 +106,7 @@ function initEmojis() {
 }
 initEmojis();
 
-function closeEmojiPopup() { document.getElementById('emojiPopup').classList.remove('open'); }
+function closeEmojiPopup() { document.getElementById('emojiPopup')?.classList.remove('open'); }
 document.addEventListener('click', e => {
   const wrap = document.getElementById('emojiWrap');
   if (wrap && !wrap.contains(e.target)) closeEmojiPopup();
@@ -107,6 +114,7 @@ document.addEventListener('click', e => {
 
 function addEmoji(e) {
   const inp = document.getElementById('msgInput');
+  if (!inp) return;
   inp.value += e;
   inp.focus();
 }
@@ -128,22 +136,94 @@ function playPing(high = false) {
 
 function toggleSound() {
   soundEnabled = !soundEnabled;
-  document.getElementById('btnSound').textContent = soundEnabled ? '🔔' : '🔕';
+  const btn = document.getElementById('btnSound');
+  if (btn) btn.textContent = soundEnabled ? '🔔' : '🔕';
 }
 
 function setMode(mode, btn) {
   loginMode = mode;
   document.querySelectorAll('.modes button').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+  if (btn) btn.classList.add('active');
   const pass = document.getElementById('inpPass');
   const name = document.getElementById('inpName');
-  pass.style.display = mode === 'guest' ? 'none' : 'block';
-  if (mode === 'admin' && !name.value) name.value = 'Admin';
+  if (pass) pass.style.display = mode === 'guest' ? 'none' : 'block';
+  if (mode === 'admin' && name && !name.value) name.value = 'Admin';
+}
+
+// PRIKVAČENA OBAVIJEST (SKRIVENA DOK SE NE ZADA)
+function extractNoticeText(raw) {
+  if (!raw) return '';
+  if (typeof raw === 'string') {
+    const s = raw.trim();
+    return s === '[object Object]' ? '' : s;
+  }
+  if (typeof raw === 'object' && typeof raw.text === 'string') {
+    return raw.text.trim();
+  }
+  return '';
+}
+
+function applyPinnedNotice(raw) {
+  currentPinnedNotice = extractNoticeText(raw);
+  const bar = document.getElementById('pinnedNoticeBar');
+  const txt = document.getElementById('pinnedNoticeText');
+  if (!bar || !txt) return;
+  if (currentPinnedNotice) {
+    txt.textContent = currentPinnedNotice;
+    bar.style.display = 'flex';
+  } else {
+    txt.textContent = '';
+    bar.style.display = 'none';
+  }
+}
+
+function openPinModal() {
+  if (!me || (!me.isAdmin && !me.isMod)) return;
+  const inp = document.getElementById('inpPinNotice');
+  if (inp) inp.value = currentPinnedNotice || '';
+  const pm = document.getElementById('pinModal');
+  if (pm) pm.style.display = 'flex';
+}
+
+function savePinnedNotice() {
+  if (!me || (!me.isAdmin && !me.isMod)) return;
+  const inp = document.getElementById('inpPinNotice');
+  const text = inp ? inp.value.trim().slice(0, 220) : '';
+  socket.emit('setPinnedNotice', text);
+  const pm = document.getElementById('pinModal');
+  if (pm) pm.style.display = 'none';
+}
+
+function clearPinnedNotice() {
+  if (!me || (!me.isAdmin && !me.isMod)) return;
+  socket.emit('setPinnedNotice', '');
+  const inp = document.getElementById('inpPinNotice');
+  if (inp) inp.value = '';
+  const pm = document.getElementById('pinModal');
+  if (pm) pm.style.display = 'none';
+}
+
+socket.on('pinnedNotice', data => applyPinnedNotice(data));
+
+function updateRoleUI() {
+  const isAdmin = !!me?.isAdmin;
+  const isMod = !!me?.isMod;
+  const canModerate = isAdmin || isMod;
+
+  const btnAdmin = document.getElementById('btnAdminPanel');
+  const btnClear = document.getElementById('btnClearMain');
+  const btnPin = document.getElementById('btnPinNotice');
+  const btnUnpin = document.getElementById('btnUnpinBar');
+
+  if (btnAdmin) btnAdmin.style.display = isAdmin ? 'inline-block' : 'none';
+  if (btnClear) btnClear.style.display = isAdmin ? 'inline-block' : 'none';
+  if (btnPin) btnPin.style.display = canModerate ? 'inline-block' : 'none';
+  if (btnUnpin) btnUnpin.style.display = canModerate ? 'inline-block' : 'none';
 }
 
 function renderMainHistory(history) {
   const box = document.getElementById('room-main');
-  if (!Array.isArray(history)) return;
+  if (!box || !Array.isArray(history)) return;
   box.innerHTML = '';
   history.forEach(m => renderPubMessage(m, true));
   box.scrollTop = box.scrollHeight;
@@ -162,17 +242,26 @@ function enterChat() {
     sessionStorage.setItem('chatUser', JSON.stringify(me));
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('chatScreen').style.display = 'flex';
-    if (me.isAdmin) {
-      document.getElementById('btnAdminPanel').style.display = 'inline-block';
-      document.getElementById('btnClearMain').style.display = 'inline-block';
-    }
-    renderMainHistory(res.mainHistory);
+    updateRoleUI();
+    applyPinnedNotice(res.pinnedNotice);
+    renderMainHistory(res.history || res.mainHistory);
   });
 }
 
-document.getElementById('inpName').addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
-document.getElementById('inpPass').addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
-document.getElementById('msgInput').addEventListener('keydown', e => {
+document.getElementById('inpName')?.addEventListener('input', e => {
+  const val = e.target.value.trim().toLowerCase();
+  const pass = document.getElementById('inpPass');
+  if (val === 'admin' && loginMode === 'guest') {
+    const adminBtn = document.querySelector('.modes button[data-mode="admin"]') || document.querySelectorAll('.modes button')[3];
+    setMode('admin', adminBtn);
+  } else if (pass && loginMode === 'guest') {
+    pass.style.display = 'none';
+  }
+});
+
+document.getElementById('inpName')?.addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
+document.getElementById('inpPass')?.addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
+document.getElementById('msgInput')?.addEventListener('keydown', e => {
   if (e.key === 'Enter') sendMsg();
   else if (activeRoom !== 'main') {
     socket.emit('typing', { toName: activeRoom.replace('pvt-', '') });
@@ -180,15 +269,20 @@ document.getElementById('msgInput').addEventListener('keydown', e => {
 });
 
 socket.on('connect', () => {
-  document.getElementById('connStatus').textContent = '● Povezano sa serverom';
-  document.getElementById('connStatus').style.color = '#2ecc71';
+  const st = document.getElementById('connStatus');
+  if (st) {
+    st.textContent = '● Povezano sa serverom';
+    st.style.color = '#2ecc71';
+  }
   const saved = sessionStorage.getItem('chatUser');
   if (saved && me) {
     const u = JSON.parse(saved);
     socket.emit('resume', { token: sessionToken, name: u.name }, res => {
       if (res?.ok) {
         me = res.user;
-        renderMainHistory(res.mainHistory);
+        updateRoleUI();
+        applyPinnedNotice(res.pinnedNotice);
+        renderMainHistory(res.history || res.mainHistory);
         loadedPvtHistory.clear();
         document.querySelectorAll('.room-box').forEach(el => {
           if (el.id.startsWith('room-pvt-')) {
@@ -209,8 +303,20 @@ socket.on('connect', () => {
 });
 
 socket.on('disconnect', () => {
-  document.getElementById('connStatus').textContent = '● Ponovno spajanje...';
-  document.getElementById('connStatus').style.color = '#ff8c00';
+  const st = document.getElementById('connStatus');
+  if (st) {
+    st.textContent = '● Ponovno spajanje...';
+    st.style.color = '#ff8c00';
+  }
+});
+
+socket.on('roleUpdated', data => {
+  if (!me) return;
+  me.isAdmin = !!data?.isAdmin;
+  me.isMod = !!data?.isMod;
+  sessionStorage.setItem('chatUser', JSON.stringify(me));
+  updateRoleUI();
+  renderUsers();
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -219,7 +325,10 @@ document.addEventListener('visibilitychange', () => {
       socket.connect();
     } else {
       socket.emit('resume', { token: sessionToken, name: me.name }, res => {
-        if (res?.ok) renderMainHistory(res.mainHistory);
+        if (res?.ok) {
+          applyPinnedNotice(res.pinnedNotice);
+          renderMainHistory(res.history || res.mainHistory);
+        }
       });
     }
   }
@@ -251,7 +360,7 @@ function saveStatus() {
   document.getElementById('statusModal').style.display = 'none';
 }
 
-function toggleSidebarWidth() { document.getElementById('userSidebar').classList.toggle('narrow'); }
+function toggleSidebarWidth() { document.getElementById('userSidebar')?.classList.toggle('narrow'); }
 
 function ensurePvtRoom(partnerName) {
   const roomId = 'pvt-' + partnerName;
@@ -406,10 +515,10 @@ function renderPubMessage(data, silent = false) {
   const isMentioned = me && !isMine && data.html.toLowerCase().includes('@' + me.name.toLowerCase());
 
   const div = document.createElement('div');
-  div.className = 'msg' + (isMentioned ? ' mentioned' : '') + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
+  div.className = 'msg' + (isMentioned ? ' mentioned' : '') + ((isMine || me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod)) ? ' can-del-img' : '');
   if (data.msgId) div.setAttribute('data-row-msgid', data.msgId);
 
-  const crown = data.isAdmin ? '👑 ' : '';
+  const badge = data.isAdmin ? '👑 ' : (data.isMod ? '🛡️ ' : '');
   const color = data.color || (data.isAdmin ? '#f9e2af' : '#89b4fa');
   const preview = extractMessagePreview(data.html);
   const quoteHtml = buildReplyQuoteHtml(data.replyTo);
@@ -418,7 +527,7 @@ function renderPubMessage(data, silent = false) {
   meta.className = 'meta';
 
   const leftSpan = document.createElement('span');
-  leftSpan.innerHTML = `<span class="author" style="color:${color}" onclick="mentionUser('${escAttr(data.from)}')">${crown}${escHtml(data.from)}</span> • ${data.time}`;
+  leftSpan.innerHTML = `<span class="author" style="color:${color}" onclick="mentionUser('${escAttr(data.from)}')">${badge}${escHtml(data.from)}</span> • ${data.time}`;
 
   const actionsSpan = document.createElement('span');
   actionsSpan.style.display = 'inline-flex';
@@ -427,13 +536,14 @@ function renderPubMessage(data, silent = false) {
 
   const repBtn = document.createElement('button');
   repBtn.type = 'button';
-  repBtn.className = 'reply-btn';
+  repBtn.className = 'reply-msg-btn';
   repBtn.title = 'Odgovori';
   repBtn.textContent = '↩️';
   repBtn.onclick = () => setReply(data.from, preview);
   actionsSpan.appendChild(repBtn);
 
-  if (me?.isAdmin && data.msgId) {
+  const canDeleteThis = me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod);
+  if (canDeleteThis && data.msgId) {
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'del-msg-btn';
@@ -476,7 +586,7 @@ function renderPvtMessage(data, silent = false) {
 
   const div = document.createElement('div');
   div.className = 'msg' + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
-  const crown = data.fromAdmin ? '👑 ' : '';
+  const badge = data.fromAdmin ? '👑 ' : (data.fromMod ? '🛡️ ' : '');
   const color = data.fromColor || (data.fromAdmin ? '#f9e2af' : '#89b4fa');
   const preview = extractMessagePreview(data.html);
   const quoteHtml = buildReplyQuoteHtml(data.replyTo);
@@ -485,11 +595,11 @@ function renderPvtMessage(data, silent = false) {
   meta.className = 'meta';
 
   const leftSpan = document.createElement('span');
-  leftSpan.innerHTML = `<span class="author" style="color:${color}">${crown}${escHtml(data.fromName)}</span> • ${data.time}`;
+  leftSpan.innerHTML = `<span class="author" style="color:${color}">${badge}${escHtml(data.fromName)}</span> • ${data.time}`;
 
   const repBtn = document.createElement('button');
   repBtn.type = 'button';
-  repBtn.className = 'reply-btn';
+  repBtn.className = 'reply-msg-btn';
   repBtn.title = 'Odgovori';
   repBtn.textContent = '↩️';
   repBtn.onclick = () => setReply(data.fromName, preview);
@@ -657,6 +767,7 @@ async function toggleVoiceRecord() {
     micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AudioContextClass();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
     const source = audioCtx.createMediaStreamSource(micStream);
     scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
     wavChunks = [];
@@ -724,25 +835,33 @@ socket.on('voiceDeleted', data => {
   });
 });
 
-// KORISNICI I STATUSI
+// KORISNICI, STATUSI I ULOGE (ADMIN + MODERATOR)
 socket.on('userList', list => { onlineUsers = list; renderUsers(); });
 
 function renderUsers() {
-  document.getElementById('userCount').textContent = `Online (${onlineUsers.length})`;
+  const cntEl = document.getElementById('userCount');
+  if (cntEl) cntEl.textContent = `Online (${onlineUsers.length})`;
   const ul = document.getElementById('userList');
+  if (!ul) return;
   ul.innerHTML = '';
 
-  onlineUsers.forEach(u => {
+  const sorted = [...onlineUsers].sort((a, b) => {
+    if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
+    if (a.isMod !== b.isMod) return a.isMod ? -1 : 1;
+    return a.name.localeCompare(b.name, 'hr');
+  });
+
+  sorted.forEach(u => {
     const isUnread = pvtUnread.has(u.name.toLowerCase());
     const item = document.createElement('div');
     item.className = 'u-item' + (isUnread ? ' pvt-unread' : '');
 
     const row = document.createElement('div');
     row.className = 'u-row';
-    const crown = u.isAdmin ? '👑 ' : '';
+    const badge = u.isAdmin ? '👑 ' : (u.isMod ? '🛡️ ' : '');
     const muteIcon = u.isMuted ? '🔇 ' : '';
     const color = u.color || (u.isAdmin ? '#f9e2af' : '#89b4fa');
-    row.innerHTML = `<span class="u-name" style="color:${color}">${crown}${muteIcon}${escHtml(u.name)}</span>` + (isUnread ? `<span class="pvt-badge">✉ PVT</span>` : '');
+    row.innerHTML = `<span class="u-name" style="color:${color}">${badge}${muteIcon}${escHtml(u.name)}</span>` + (isUnread ? `<span class="pvt-badge">✉ PVT</span>` : '');
     row.onclick = () => {
       if (me && u.name.toLowerCase() !== me.name.toLowerCase()) openRoom(ensurePvtRoom(u.name));
     };
@@ -759,12 +878,21 @@ function renderUsers() {
       item.appendChild(stDiv);
     }
 
-    if (me?.isAdmin && u.name.toLowerCase() !== me.name.toLowerCase()) {
+    const isSelf = me && u.name.toLowerCase() === me.name.toLowerCase();
+    const canAdminControl = me?.isAdmin && !isSelf && !u.isAdmin;
+    const canModControl = me?.isMod && !isSelf && !u.isAdmin && !u.isMod;
+
+    if (canAdminControl || canModControl) {
       const adm = document.createElement('div');
       adm.className = 'adm-mini';
       const mAct = u.isMuted ? 'unmute' : 'mute';
       const mLbl = u.isMuted ? 'Unmute' : 'Mute';
-      adm.innerHTML = `<button class="mute" onclick="admAct('${mAct}','${escAttr(u.name)}')">${mLbl}</button><button onclick="admAct('kick','${escAttr(u.name)}')">Kick</button><button class="ban" onclick="admAct('ban','${escAttr(u.name)}')">Ban</button>`;
+      let btnsHtml = `<button class="mute" onclick="admAct('${mAct}','${escAttr(u.name)}')">${mLbl}</button><button onclick="admAct('kick','${escAttr(u.name)}')">Kick</button>`;
+      if (canAdminControl) {
+        const modLbl = u.isMod ? '-Mod' : '+Mod';
+        btnsHtml += `<button class="ban" onclick="admAct('ban','${escAttr(u.name)}')">Ban</button><button onclick="admAct('toggleMod','${escAttr(u.name)}')">${modLbl}</button>`;
+      }
+      adm.innerHTML = btnsHtml;
       item.appendChild(adm);
     }
     ul.appendChild(item);
@@ -796,6 +924,7 @@ function admAct(type, name) { socket.emit('adminAction', { type, name }); }
 socket.on('adminData', data => {
   const fill = (elId, arr, actType, label) => {
     const el = document.getElementById(elId);
+    if (!el) return;
     el.innerHTML = arr.length ? '' : '<div style="font-size:12px;color:var(--muted);">Nema zapisa</div>';
     arr.forEach(n => {
       const r = document.createElement('div');
@@ -807,8 +936,9 @@ socket.on('adminData', data => {
   fill('admMuted', data.muted || [], 'unmute', 'Unmute');
   fill('admBanned', data.banned || [], 'unban', 'Unban');
   fill('admKicked', data.kicked || [], 'unkick', 'Unkick');
+  fill('admMods', data.moderators || [], 'toggleMod', 'Ukloni Mod');
   fill('admReg', data.registered || [], 'delReg', 'Obriši');
 });
 
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }
+function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
