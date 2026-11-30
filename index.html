@@ -7,7 +7,7 @@
   <title>Balkanci Chat</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/style.css?v=7.8" />
+  <link rel="stylesheet" href="/style.css?v=7.9" />
 </head>
 <body>
 
@@ -17,7 +17,7 @@
       <div id="connStatus">● Povezivanje...</div>
       <div class="modes">
         <button type="button" class="active" data-mode="guest" onclick="setMode('guest', this)">Gost</button>
-        <button type="button" class="tab-login" data-mode="login" onclick="setMode('login', this)">Prijava</button>
+        <button type="button" data-mode="login" onclick="setMode('login', this)">Prijava</button>
         <button type="button" data-mode="register" onclick="setMode('register', this)">Registracija</button>
         <button type="button" data-mode="admin" onclick="setMode('admin', this)">Admin</button>
       </div>
@@ -58,6 +58,7 @@
           <span>📌 <span id="pinnedNoticeText"></span></span>
           <button type="button" id="btnUnpinBar" onclick="clearPinnedNotice()" style="display:none;">✕</button>
         </div>
+
         <div id="room-main" class="room-box active"></div>
       </div>
 
@@ -169,6 +170,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=7.8"></script>
+  <script src="/app.js?v=7.9"></script>
 </body>
 </html>
