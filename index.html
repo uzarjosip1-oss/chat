@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#11111b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Balkanci Chat</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+
+  <div id="loginScreen">
+    <div class="login-card">
+      <h2>Balkanci Chat</h2>
+      <div id="connStatus">● Povezano sa serverom</div>
+      <div class="modes">
+        <button class="active" onclick="setMode('guest', this)">Gost</button>
+        <button onclick="setMode('login', this)">Prijava</button>
+        <button onclick="setMode('register', this)">Registracija</button>
+        <button onclick="setMode('admin', this)">Admin</button>
+      </div>
+      <input id="inpName" type="text" placeholder="Unesi nadimak (1-20 znakova)" maxlength="20" />
+      <input id="inpPass" type="password" placeholder="Lozinka" style="display:none;" />
+      <div class="color-label">Odaberi boju nadimka:</div>
+      <div class="color-grid" id="loginColorGrid"></div>
+      <button class="btn-enter" onclick="enterChat()">Uđi u chat</button>
+      <div id="loginErr"></div>
+    </div>
+  </div>
+
+  <div id="chatScreen">
+    <header>
+      <div class="hdr-controls">
+        <button class="hdr-btn" onclick="openStatusModal()" title="Postavi status">Status</button>
+        <button class="hdr-btn" onclick="openColorModal()" title="Promijeni boju nadimka">Boja</button>
+        <button id="btnTheme" class="hdr-btn" onclick="toggleTheme()" title="Bijela / Tamna pozadina">☀️</button>
+        <button id="btnSound" class="hdr-btn" onclick="toggleSound()" title="Zvuk obavijesti">🔔</button>
+        <button id="btnClearMain" class="hdr-btn warn" style="display:none;" onclick="clearMainRoom()">🧹 Očisti</button>
+        <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">👑 Admin</button>
+        <button class="hdr-btn danger" onclick="logout()">Odjava</button>
+      </div>
+      <div id="tabs">
+        <button id="tabMain" class="tab active" onclick="openRoom('main')">Glavna soba</button>
+      </div>
+    </header>
+
+    <div id="miniPlayer">
+      <div id="miniFrameWrap"></div>
+      <button class="hdr-btn danger" onclick="closeMini()">✕ Zatvori video</button>
+    </div>
+
+    <div class="main-area">
+      <div class="rooms-wrap" id="roomsWrap">
+        <div id="room-main" class="room-box active"></div>
+      </div>
+
+      <aside id="userSidebar">
+        <div class="sidebar-hdr">
+          <span id="userCount">Online (0)</span>
+          <button style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;" onclick="toggleSidebarWidth()">⇄</button>
+        </div>
+        <div id="userList"></div>
+      </aside>
+    </div>
+
+    <div id="typingBar"></div>
+
+    <div id="replyBar" class="reply-preview-bar" style="display:none;">
+      <div class="reply-preview-txt">
+        <strong id="replyToAuthor"></strong>: <span id="replyToSnippet"></span>
+      </div>
+      <button class="reply-cancel-btn" onclick="cancelReply()" title="Odustani od odgovora">✕</button>
+    </div>
+
+    <div class="emoji-wrap" id="emojiWrap">
+      <div id="emojiPopup">
+        <div class="em-pop-hdr">
+          <span>Odaberi smajli</span>
+          <button class="hdr-btn danger" onclick="closeEmojiPopup()">✕ Zatvori</button>
+        </div>
+        <div class="em-pop-body" id="emojiPopBody"></div>
+      </div>
+      <div class="quick-emojis" id="quickEmojis"></div>
+    </div>
+
+    <div class="input-bar">
+      <input type="file" id="imgFileInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)" />
+      <button class="img-btn" onclick="document.getElementById('imgFileInput').click()" title="Pošalji sliku iz galerije">📷</button>
+      <button id="btnVoice" class="img-btn" onclick="toggleVoiceRecord()" title="Snimi glasovnu poruku">🎤</button>
+      <input id="msgInput" type="text" placeholder="Napiši poruku, @ime ili zalijepi link..." autocomplete="off" />
+      <button id="sendBtn" onclick="sendMsg()">Pošalji</button>
+    </div>
+  </div>
+
+  <div id="lightbox" onclick="this.style.display='none'">
+    <img id="lightboxImg" src="" />
+  </div>
+
+  <div id="statusModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+      <h3>Moj status <button class="hdr-btn danger" onclick="document.getElementById('statusModal').style.display='none'">✕</button></h3>
+      <select id="selStatusState">
+        <option value="online">🟢 Dostupan</option>
+        <option value="busy">🔴 Zauzeto</option>
+        <option value="away">🟡 Odsutan</option>
+      </select>
+      <input id="inpStatusText" type="text" placeholder="Kratka poruka ispod nadimka (max 60 znakova)" maxlength="60" />
+      <button class="btn-enter" onclick="saveStatus()">Spremi status</button>
+    </div>
+  </div>
+
+  <div id="colorModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+      <h3>Boja nadimka <button class="hdr-btn danger" onclick="document.getElementById('colorModal').style.display='none'">✕</button></h3>
+      <div class="color-grid" id="liveColorGrid"></div>
+    </div>
+  </div>
+
+  <div id="adminModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+      <h3>👑 Admin Panel <button class="hdr-btn danger" onclick="document.getElementById('adminModal').style.display='none'">✕</button></h3>
+      <div class="adm-sec"><h4>Utišani korisnici (Mute)</h4><div id="admMuted"></div></div>
+      <div class="adm-sec"><h4>Banovani korisnici</h4><div id="admBanned"></div></div>
+      <div class="adm-sec"><h4>Izbačeni (Kick)</h4><div id="admKicked"></div></div>
+      <div class="adm-sec"><h4>Registrirani članovi</h4><div id="admReg"></div></div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
