@@ -1,13 +1,13 @@
 {
   "name": "balkanci-chat",
   "version": "7.2.0",
-  "description": "Balkanci Chat v7.2 - Moderatori, glasovne poruke, prikvacena obavijest, dvosmjerni odgovori",
+  "description": "Balkanci Chat v7.2 - Glavna soba, privatne poruke, glasovne WAV poruke, slike, statusi, 18 boja, prikvacena obavijest, Admin i Moderator uloge",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.18.2",
+    "express": "^4.19.2",
     "socket.io": "^4.7.5"
   },
   "engines": {
