@@ -1,7 +1,6 @@
 {
   "name": "balkanci-chat",
-  "version": "7.2.0",
-  "description": "Balkanci Chat v7.2 - brze ankete, igrice (/kocka, /novcic, /8ball), glasovne, slike, reply, pin, blokiranje",
+  "version": "7.1.0",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

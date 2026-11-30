@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#181825" />
+  <meta name="theme-color" content="#11111b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Balkanci Chat</title>
   <script src="/socket.io/socket.io.js"></script>
-  <link rel="stylesheet" href="/style.css?v=7.2" />
+  <link rel="stylesheet" href="/style.css?v=7.1" />
 </head>
 <body>
 
@@ -50,9 +51,9 @@
       </div>
     </header>
 
-    <div id="pinnedNoticeBar" style="display:none;">
-      <span id="pinnedNoticeText"></span>
-      <button id="btnUnpinNotice" class="del-msg-btn" style="display:none;" onclick="clearPinnedNotice()" title="Ukloni obavijest">✕</button>
+    <div id="pinnedBanner">
+      <span id="pinnedText"></span>
+      <button id="btnUnpinBanner" class="hdr-btn danger" style="display:none;padding:2px 6px;font-size:11px;" onclick="clearPinNotice()">✕</button>
     </div>
 
     <div id="miniPlayer">
@@ -76,9 +77,9 @@
 
     <div id="typingBar"></div>
 
-    <div id="replyBar" style="display:none;">
-      <span id="replyBarText"></span>
-      <button class="del-msg-btn" onclick="cancelReply()" title="Odustani od odgovora">✕</button>
+    <div id="replyBar">
+      <span id="replyPreview"></span>
+      <button class="hdr-btn danger" style="padding:2px 7px;font-size:11px;" onclick="cancelReply()">✕</button>
     </div>
 
     <div class="emoji-wrap" id="emojiWrap">
@@ -96,8 +97,6 @@
       <input type="file" id="imgFileInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)" />
       <button class="img-btn" onclick="document.getElementById('imgFileInput').click()" title="Pošalji sliku iz galerije">📷</button>
       <button id="voiceBtn" class="img-btn" onclick="toggleVoiceRecord()" title="Snimi glasovnu poruku">🎤</button>
-      <button class="img-btn" onclick="openPollModal()" title="Nova anketa">📊</button>
-      <button class="img-btn" onclick="openGamesModal()" title="Zabavne igrice">🎲</button>
       <input id="msgInput" type="text" placeholder="Napiši poruku, @ime ili zalijepi link..." autocomplete="off" />
       <button id="sendBtn" onclick="sendMsg()">Pošalji</button>
     </div>
@@ -107,38 +106,11 @@
     <img id="lightboxImg" src="" />
   </div>
 
-  <div id="pollModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
-    <div class="modal-box">
-      <h3>📊 Nova brza anketa <button class="hdr-btn danger" onclick="document.getElementById('pollModal').style.display='none'">✕</button></h3>
-      <input id="inpPollQ" type="text" placeholder="Pitanje ankete (npr. Koja pjesma ide sljedeća?)" maxlength="100" />
-      <input id="inpPollOpt1" type="text" placeholder="Opcija 1 (obavezno)" maxlength="50" />
-      <input id="inpPollOpt2" type="text" placeholder="Opcija 2 (obavezno)" maxlength="50" />
-      <input id="inpPollOpt3" type="text" placeholder="Opcija 3 (neobavezno)" maxlength="50" />
-      <input id="inpPollOpt4" type="text" placeholder="Opcija 4 (neobavezno)" maxlength="50" />
-      <button class="btn-enter" onclick="submitPoll()">Objavi anketu</button>
-    </div>
-  </div>
-
-  <div id="gamesModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
-    <div class="modal-box">
-      <h3>🎲 Zabavne igrice u sobi <button class="hdr-btn danger" onclick="document.getElementById('gamesModal').style.display='none'">✕</button></h3>
-      <div class="games-grid">
-        <button class="game-card-btn" onclick="playGame('/kocka')">🎲 Baci kocku (1–6)</button>
-        <button class="game-card-btn" onclick="playGame('/novcic')">🪙 Baci novčić (Glava/Pismo)</button>
-        <button class="game-card-btn" onclick="playGame('/rulet')">🎯 Zavrni rulet (1–36)</button>
-      </div>
-      <div style="margin-top:10px;">
-        <input id="inp8BallQ" type="text" placeholder="Postavi pitanje čarobnoj kugli..." maxlength="80" />
-        <button class="btn-enter" onclick="ask8Ball()">🔮 Pitaj čarobnu kuglu</button>
-      </div>
-    </div>
-  </div>
-
   <div id="pinModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-box">
       <h3>📌 Prikvačena obavijest <button class="hdr-btn danger" onclick="document.getElementById('pinModal').style.display='none'">✕</button></h3>
-      <input id="inpPinNotice" type="text" placeholder="Upiši obavijest na vrhu glavne sobe (prazno = ukloni)" maxlength="140" />
-      <button class="btn-enter" onclick="savePinnedNotice()">Spremi obavijest</button>
+      <input id="inpPinNotice" type="text" placeholder="Upiši obavijest na vrhu sobe (ostavi prazno za brisanje)" maxlength="140" />
+      <button class="btn-enter" onclick="savePinNotice()">Spremi obavijest</button>
     </div>
   </div>
 
@@ -172,6 +144,6 @@
     </div>
   </div>
 
-  <script src="/app.js?v=7.2"></script>
+  <script src="/app.js?v=7.1"></script>
 </body>
 </html>
