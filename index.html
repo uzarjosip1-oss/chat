@@ -7,160 +7,142 @@
   <script src="/socket.io/socket.io.js"></script>
   <style>
     :root {
-      --bg-main: #11111b;
-      --bg-sec: #181825;
-      --bg-card: #1e1e2e;
-      --bg-btn: #313244;
-      --bg-btn-hover: #45475a;
-      --border: #313244;
-      --text-main: #cdd6f4;
-      --text-muted: #a6adc8;
-      --input-bg: #11111b;
-      --input-text: #ffffff;
+      --bg: #11111b;
+      --panel: #181825;
+      --card: #1e1e2e;
+      --btn: #313244;
+      --border: #45475a;
+      --text: #cdd6f4;
+      --muted: #a6adc8;
+      --accent: #89b4fa;
     }
-
-    body.light-theme {
-      --bg-main: #f4f5f7;
-      --bg-sec: #ffffff;
-      --bg-card: #ffffff;
-      --bg-btn: #e4e7ec;
-      --bg-btn-hover: #d0d5dd;
-      --border: #d0d5dd;
-      --text-main: #101828;
-      --text-muted: #475467;
-      --input-bg: #f9fafb;
-      --input-text: #101828;
+    body.light {
+      --bg: #f4f6f9;
+      --panel: #ffffff;
+      --card: #e9edf4;
+      --btn: #dce2ec;
+      --border: #c5cedb;
+      --text: #1e222a;
+      --muted: #5c667a;
+      --accent: #2563eb;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg-main); color: var(--text-main); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.2s, color 0.2s; }
+    body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 
     /* PRIJAVA */
-    #loginScreen { position: fixed; inset: 0; background: var(--bg-main); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
-    .login-card { background: var(--bg-card); padding: 22px; border-radius: 12px; width: 100%; max-width: 370px; box-shadow: 0 8px 30px rgba(0,0,0,0.35); border: 1px solid var(--border); }
-    .login-card h2 { text-align: center; color: #3b82f6; margin-bottom: 4px; }
-    #connStatus { text-align: center; font-size: 12px; margin-bottom: 12px; color: #2ecc71; font-weight: 600; }
+    #loginScreen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+    .login-card { background: var(--card); padding: 22px; border-radius: 12px; width: 100%; max-width: 370px; box-shadow: 0 8px 30px rgba(0,0,0,0.45); }
+    .login-card h2 { text-align: center; color: var(--accent); margin-bottom: 4px; }
+    #connStatus { text-align: center; font-size: 12px; margin-bottom: 12px; color: #2ecc71; }
     .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 12px; }
-    .modes button { background: var(--bg-btn); color: var(--text-main); border: none; padding: 8px 4px; border-radius: 6px; cursor: pointer; font-size: 12px; }
-    .modes button.active { background: #3b82f6; color: #ffffff; font-weight: bold; }
-    .login-card input { width: 100%; padding: 11px; margin-bottom: 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--input-bg); color: var(--input-text); font-size: 15px; }
-
-    .color-label { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .modes button { background: var(--btn); color: var(--text); border: none; padding: 8px 4px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    .modes button.active { background: var(--accent); color: #fff; font-weight: bold; }
+    .login-card input { width: 100%; padding: 10px 12px; margin-bottom: 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 15px; }
+    .color-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
     .color-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; margin-bottom: 14px; }
-    .c-swatch { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: transform 0.1s; }
-    .c-swatch.selected { border-color: var(--text-main); transform: scale(1.18); box-shadow: 0 0 0 2px #3b82f6; }
-
+    .c-dot { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+    .c-dot.sel { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 2px #000; }
     .btn-enter { width: 100%; padding: 12px; background: #2ecc71; color: #11111b; border: none; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; }
     #loginErr { color: #ff3b30; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
 
     /* GLAVNI EKRAN */
     #chatScreen { display: none; flex-direction: column; height: 100dvh; }
-    header { background: var(--bg-sec); padding: 8px 10px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border); flex-shrink: 0; position: relative; }
-    #tabs { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+    header { background: var(--panel); padding: 7px 8px; display: flex; align-items: center; gap: 5px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    #tabs { display: flex; gap: 5px; overflow-x: auto; flex: 1; scrollbar-width: none; }
     #tabs::-webkit-scrollbar { display: none; }
-    .tab { background: var(--bg-btn); color: var(--text-main); border: none; padding: 7px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: 13px; display: flex; align-items: center; gap: 6px; }
-    .tab.active { background: #3b82f6; color: #ffffff; font-weight: bold; }
-    .tab.unread { background: #ff8c00 !important; color: #ffffff !important; font-weight: bold; animation: pulse 1.2s infinite; }
-    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.72; } }
+    .tab { background: var(--btn); color: var(--text); border: none; padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: 13px; display: flex; align-items: center; gap: 5px; }
+    .tab.active { background: var(--accent); color: #fff; font-weight: bold; }
+    .tab.unread { background: #ff8c00 !important; color: #11111b !important; font-weight: bold; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.7; } }
     .tab .close-tab { font-weight: bold; opacity: 0.8; padding-left: 4px; }
-    .hdr-btn { background: var(--bg-btn); color: var(--text-main); border: 1px solid var(--border); padding: 6px 9px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
-    .hdr-btn.warn { background: #ff8c00; color: #ffffff; border: none; font-weight: bold; }
-    .hdr-btn.danger { background: #ff3b30; color: #ffffff; border: none; font-weight: bold; }
-    .color-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1px solid rgba(128,128,128,0.5); }
-
-    /* POPUP ZA BOJU NICKA U CHATU */
-    #chatColorPopup { display: none; position: absolute; top: 100%; right: 10px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; z-index: 90; width: 255px; box-shadow: 0 8px 25px rgba(0,0,0,0.4); }
-    #chatColorPopup.open { display: block; }
-    #chatColorPopup .pop-title { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+    .hdr-btn { background: var(--btn); color: var(--text); border: 1px solid var(--border); padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+    .hdr-btn.warn { background: #ff8c00; color: #11111b; border: none; font-weight: bold; }
+    .hdr-btn.danger { background: #ff3b30; color: #fff; border: none; font-weight: bold; }
 
     /* MINI PLAYER */
-    #miniPlayer { display: none; background: var(--bg-sec); border-bottom: 1px solid var(--border); padding: 6px 10px; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
+    #miniPlayer { display: none; background: var(--panel); border-bottom: 1px solid var(--border); padding: 6px 10px; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
     #miniPlayer iframe { width: 220px; height: 124px; border: none; border-radius: 6px; }
 
     /* TIJELO CHATA */
     .main-area { display: flex; flex: 1; overflow: hidden; }
     .rooms-wrap { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
-    .room-box { flex: 1; overflow-y: auto; padding: 10px 12px; display: none; flex-direction: column; gap: 7px; }
+    .room-box { flex: 1; overflow-y: auto; padding: 10px; display: none; flex-direction: column; gap: 8px; }
     .room-box.active { display: flex; }
 
     /* PORUKE */
-    .msg { background: var(--bg-card); padding: 8px 11px; border-radius: 8px; line-height: 1.4; font-size: 14px; word-break: break-word; border: 1px solid var(--border); border-left: 3px solid transparent; position: relative; }
-    .msg.mentioned { border-left-color: #ff8c00; background: rgba(255, 140, 0, 0.12); }
-    .msg-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px; }
-    .msg .meta { font-size: 11px; color: var(--text-muted); }
+    .msg { background: var(--card); padding: 8px 11px; border-radius: 8px; line-height: 1.4; font-size: 14px; word-break: break-word; border-left: 3px solid transparent; }
+    .msg.mentioned { border-left-color: #ff8c00; background: rgba(255, 140, 0, 0.14); }
+    .msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .msg .author { font-weight: bold; cursor: pointer; }
-    .del-msg-btn { background: transparent; color: #ff3b30; border: 1px solid rgba(255, 59, 48, 0.4); padding: 1px 6px; border-radius: 4px; font-size: 10px; cursor: pointer; opacity: 0.85; }
-    .del-msg-btn:hover { opacity: 1; background: rgba(255, 59, 48, 0.15); }
-    .mention { background: rgba(59, 130, 246, 0.18); color: #3b82f6; padding: 1px 4px; border-radius: 4px; font-weight: bold; }
-    .chat-link { color: #3b82f6; text-decoration: underline; word-break: break-all; }
-    .sys-msg { text-align: center; font-size: 12px; color: var(--text-muted); font-style: italic; padding: 2px 0; }
+    .mention-tag { background: rgba(52, 152, 219, 0.22); color: var(--accent); padding: 1px 4px; border-radius: 4px; font-weight: bold; }
+    .chat-link { color: var(--accent); text-decoration: underline; word-break: break-all; }
+    .sys-msg { text-align: center; font-size: 12px; color: var(--muted); font-style: italic; padding: 2px 0; }
+    .del-msg-btn { background: transparent; border: none; color: #ff3b30; cursor: pointer; font-size: 11px; opacity: 0.85; }
 
     /* YOUTUBE I SLIKE */
     .yt-box { margin-top: 6px; width: 100%; max-width: 420px; }
     .yt-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; }
     .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
-    .yt-pin { margin-top: 4px; background: var(--bg-btn); color: #ff8c00; border: 1px solid var(--border); padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; width: 100%; }
+    .yt-pin { margin-top: 4px; background: var(--btn); color: #ff8c00; border: 1px solid var(--border); padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; width: 100%; font-weight: bold; }
 
     .img-wrap { margin-top: 6px; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 260px; }
     .chat-img { max-width: 260px; max-height: 260px; border-radius: 8px; cursor: zoom-in; border: 1px solid var(--border); display: block; }
-    .del-img-btn { display: none; background: var(--bg-btn); color: #ff3b30; border: 1px solid var(--border); padding: 3px 8px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .del-img-btn { display: none; background: var(--btn); color: #ff3b30; border: 1px solid var(--border); padding: 3px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; }
     .msg.can-del-img .del-img-btn { display: inline-block; }
-    .deleted-img-note { font-size: 12px; color: var(--text-muted); font-style: italic; padding: 4px 0; }
+    .deleted-img-note { font-size: 12px; color: var(--muted); font-style: italic; padding: 4px 0; }
 
-    /* LISTA KORISNIKA */
-    #userSidebar { width: 210px; background: var(--bg-sec); border-left: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s; }
+    /* LISTA KORISNIKA I STATUSI */
+    #userSidebar { width: 225px; background: var(--panel); border-left: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; transition: width 0.15s; }
     #userSidebar.narrow { width: 84px; }
-    .sidebar-hdr { padding: 8px; font-size: 12px; font-weight: bold; color: var(--text-muted); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .sidebar-hdr { padding: 8px; font-size: 12px; font-weight: bold; color: var(--muted); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
     #userList { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 5px; }
-    .u-item { background: var(--bg-card); padding: 7px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border); }
-    .u-item:hover { border-color: #3b82f6; }
-    .u-item.pvt-unread { background: rgba(255, 140, 0, 0.18); border-color: #ff8c00; animation: pulse 1.2s infinite; }
+    .u-item { background: var(--card); padding: 7px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; border: 1px solid transparent; }
+    .u-item:hover { border-color: var(--accent); }
+    .u-item.pvt-unread { background: rgba(255, 140, 0, 0.22); border-color: #ff8c00; animation: pulse 1.2s infinite; }
     .u-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; overflow: hidden; }
-    .u-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-    .pvt-badge { background: #ff8c00; color: #ffffff; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 4px; flex-shrink: 0; }
-    .adm-mini { display: flex; gap: 3px; }
-    .adm-mini button { flex: 1; font-size: 10px; padding: 2px 3px; border: none; border-radius: 4px; cursor: pointer; background: var(--bg-btn); color: var(--text-main); }
-    .adm-mini button.mute { background: #ff8c00; color: #ffffff; font-weight: bold; }
-    .adm-mini button.ban { background: #ff3b30; color: #ffffff; font-weight: bold; }
+    .u-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: bold; }
+    .u-status { font-size: 11px; color: var(--muted); line-height: 1.25; word-break: break-word; }
+    .pvt-badge { background: #ff8c00; color: #11111b; font-size: 10px; font-weight: bold; padding: 1px 5px; border-radius: 4px; flex-shrink: 0; }
+    .adm-mini { display: flex; gap: 3px; margin-top: 2px; }
+    .adm-mini button { flex: 1; font-size: 10px; padding: 2px 3px; border: none; border-radius: 4px; cursor: pointer; background: var(--btn); color: var(--text); }
+    .adm-mini button.mute { background: #ff8c00; color: #11111b; font-weight: bold; }
+    .adm-mini button.ban { background: #ff3b30; color: #fff; font-weight: bold; }
 
     @media (max-width: 700px) {
-      #userSidebar { width: 132px; }
-      #userSidebar.narrow { width: 66px; }
+      #userSidebar { width: 142px; }
+      #userSidebar.narrow { width: 68px; }
       .yt-box { max-width: 100%; }
-      .hdr-txt { display: none; }
     }
 
     /* INDIKATOR PISANJA I SMAJLIJI */
-    #typingBar { font-size: 12px; color: #2ecc71; padding: 3px 12px; background: var(--bg-sec); border-top: 1px solid var(--border); display: none; font-weight: 600; }
-    .emoji-wrap { background: var(--bg-sec); border-top: 1px solid var(--border); padding: 6px 10px; position: relative; }
-    .quick-emojis { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-    .em-btn { background: var(--bg-card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px; font-size: 17px; cursor: pointer; }
-    .em-more { background: var(--bg-btn); color: #3b82f6; border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; }
-
-    #emojiPopup { display: none; position: absolute; bottom: 100%; left: 0; right: 0; background: var(--bg-card); border-top: 2px solid #3b82f6; max-height: 280px; flex-direction: column; z-index: 60; box-shadow: 0 -8px 25px rgba(0,0,0,0.45); }
+    #typingBar { font-size: 12px; color: #2ecc71; padding: 2px 12px; background: var(--panel); min-height: 18px; display: none; }
+    .emoji-wrap { background: var(--panel); border-top: 1px solid var(--border); padding: 6px 8px; position: relative; }
+    .quick-emojis { display: flex; flex-wrap: nowrap; gap: 4px; align-items: center; overflow: hidden; }
+    .em-btn { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; font-size: 17px; cursor: pointer; flex-shrink: 0; }
+    .em-more { background: var(--btn); color: var(--accent); border: none; border-radius: 6px; padding: 6px 9px; font-size: 12px; font-weight: bold; cursor: pointer; flex-shrink: 0; white-space: nowrap; }
+    #emojiPopup { display: none; position: absolute; bottom: 100%; left: 0; right: 0; background: var(--card); border-top: 1px solid var(--border); max-height: 280px; overflow-y: auto; flex-direction: column; z-index: 50; box-shadow: 0 -6px 20px rgba(0,0,0,0.5); }
     #emojiPopup.open { display: flex; }
-    .em-pop-hdr { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: var(--bg-sec); border-bottom: 1px solid var(--border); flex-shrink: 0; }
-    .em-pop-hdr span { font-size: 13px; font-weight: bold; color: #3b82f6; }
-    .em-close-btn { background: #ff3b30; color: #ffffff; border: none; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
-    .em-pop-body { padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .em-pop-hdr { position: sticky; top: 0; background: var(--panel); padding: 7px 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: bold; z-index: 2; }
+    .em-pop-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
     .em-cat-title { font-size: 11px; color: #ff8c00; font-weight: bold; margin-bottom: 4px; }
     .em-cat-grid { display: flex; flex-wrap: wrap; gap: 4px; }
 
-    .input-bar { background: var(--bg-sec); padding: 8px 10px; display: flex; gap: 6px; border-top: 1px solid var(--border); align-items: center; }
-    .img-btn { background: var(--bg-btn); color: var(--text-main); border: 1px solid var(--border); padding: 10px 12px; border-radius: 8px; font-size: 16px; cursor: pointer; }
-    #msgInput { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--input-bg); color: var(--input-text); font-size: 15px; min-width: 0; }
-    #sendBtn { background: #3b82f6; color: #ffffff; border: none; padding: 10px 16px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
+    .input-bar { background: var(--panel); padding: 8px; display: flex; gap: 6px; border-top: 1px solid var(--border); align-items: center; }
+    .img-btn { background: var(--btn); color: var(--text); border: none; padding: 10px 11px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+    #msgInput { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; min-width: 0; }
+    #sendBtn { background: var(--accent); color: #fff; border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
 
-    /* LIGHTBOX I ADMIN MODAL */
-    #lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); align-items: center; justify-content: center; z-index: 300; padding: 16px; cursor: zoom-out; }
+    /* MODALI I LIGHTBOX */
+    #lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); align-items: center; justify-content: center; z-index: 300; padding: 16px; cursor: zoom-out; }
     #lightbox img { max-width: 95%; max-height: 95%; border-radius: 8px; }
 
-    #adminModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); align-items: center; justify-content: center; z-index: 200; padding: 16px; }
-    .modal-box { background: var(--bg-card); padding: 20px; border-radius: 12px; width: 100%; max-width: 420px; max-height: 80vh; overflow-y: auto; border: 1px solid var(--border); }
-    .modal-box h3 { margin-bottom: 12px; color: #f1c40f; display: flex; justify-content: space-between; }
-    .adm-sec { margin-bottom: 14px; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); align-items: center; justify-content: center; z-index: 200; padding: 16px; }
+    .modal-box { background: var(--card); padding: 18px; border-radius: 12px; width: 100%; max-width: 390px; max-height: 82vh; overflow-y: auto; }
+    .modal-box h3 { margin-bottom: 12px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+    .modal-box select, .modal-box input { width: 100%; padding: 10px; margin-bottom: 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 14px; }
+    .adm-sec { margin-bottom: 12px; }
     .adm-sec h4 { font-size: 13px; color: #ff8c00; margin-bottom: 6px; }
-    .adm-row { display: flex; justify-content: space-between; align-items: center; background: var(--bg-sec); padding: 6px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 13px; border: 1px solid var(--border); }
+    .adm-row { display: flex; justify-content: space-between; align-items: center; background: var(--panel); padding: 6px 10px; border-radius: 6px; margin-bottom: 4px; font-size: 13px; }
     .adm-row button { background: #2ecc71; color: #11111b; border: none; padding: 4px 8px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11px; }
   </style>
 </head>
@@ -178,13 +160,8 @@
       </div>
       <input id="inpName" type="text" placeholder="Unesi nadimak (1-20 znakova)" maxlength="20" />
       <input id="inpPass" type="password" placeholder="Lozinka" style="display:none;" />
-
-      <div class="color-label">
-        <span>Odaberi boju nadimka:</span>
-        <span id="loginColorName" style="font-weight:bold;">Crvena</span>
-      </div>
+      <div class="color-label">Odaberi boju nadimka:</div>
       <div class="color-grid" id="loginColorGrid"></div>
-
       <button class="btn-enter" onclick="enterChat()">Uđi u chat</button>
       <div id="loginErr"></div>
     </div>
@@ -195,22 +172,13 @@
       <div id="tabs">
         <button id="tabMain" class="tab active" onclick="openRoom('main')">Glavna soba</button>
       </div>
-      <button id="btnTheme" class="hdr-btn" onclick="toggleTheme()" title="Promijeni tamnu/bijelu pozadinu">☀️</button>
-      <button id="btnColorPop" class="hdr-btn" onclick="toggleChatColorPopup()" title="Promijeni boju nadimka">
-        <span id="hdrColorDot" class="color-dot"></span><span class="hdr-txt"> Boja</span>
-      </button>
+      <button class="hdr-btn" onclick="openStatusModal()" title="Postavi status">Status</button>
+      <button class="hdr-btn" onclick="openColorModal()" title="Promijeni boju nadimka">Boja</button>
+      <button id="btnTheme" class="hdr-btn" onclick="toggleTheme()" title="Bijela / Tamna pozadina">☀️</button>
       <button id="btnSound" class="hdr-btn" onclick="toggleSound()" title="Zvuk obavijesti">🔔</button>
-      <button id="btnClearMain" class="hdr-btn warn" style="display:none;" onclick="clearMainRoom()">🧹 <span class="hdr-txt">Očisti</span></button>
-      <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">👑 <span class="hdr-txt">Admin</span></button>
+      <button id="btnClearMain" class="hdr-btn warn" style="display:none;" onclick="clearMainRoom()">🧹 Očisti</button>
+      <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">👑 Admin</button>
       <button class="hdr-btn danger" onclick="logout()">Odjava</button>
-
-      <div id="chatColorPopup">
-        <div class="pop-title">
-          <span>Odaberi boju nadimka</span>
-          <button class="em-close-btn" onclick="document.getElementById('chatColorPopup').classList.remove('open')">✕</button>
-        </div>
-        <div class="color-grid" id="chatColorGrid" style="margin-bottom:0;"></div>
-      </div>
     </header>
 
     <div id="miniPlayer">
@@ -226,7 +194,7 @@
       <aside id="userSidebar">
         <div class="sidebar-hdr">
           <span id="userCount">Online (0)</span>
-          <button style="background:none;border:none;color:#3b82f6;cursor:pointer;font-size:13px;" onclick="toggleSidebarWidth()">⇄</button>
+          <button style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;" onclick="toggleSidebarWidth()">⇄</button>
         </div>
         <div id="userList"></div>
       </aside>
@@ -237,10 +205,10 @@
     <div class="emoji-wrap" id="emojiWrap">
       <div id="emojiPopup">
         <div class="em-pop-hdr">
-          <span>Odaberi emotikon</span>
-          <button class="em-close-btn" onclick="closeEmojiPopup()">✕ Zatvori</button>
+          <span>Odaberi smajli</span>
+          <button class="hdr-btn danger" onclick="closeEmojiPopup()">✕ Zatvori</button>
         </div>
-        <div class="em-pop-body" id="emojiPopupBody"></div>
+        <div class="em-pop-body" id="emojiPopBody"></div>
       </div>
       <div class="quick-emojis" id="quickEmojis"></div>
     </div>
@@ -257,9 +225,29 @@
     <img id="lightboxImg" src="" />
   </div>
 
-  <div id="adminModal">
+  <div id="statusModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-box">
-      <h3>👑 Admin Panel <button class="hdr-btn" onclick="document.getElementById('adminModal').style.display='none'">✕</button></h3>
+      <h3>Moj status <button class="hdr-btn danger" onclick="document.getElementById('statusModal').style.display='none'">✕</button></h3>
+      <select id="selStatusState">
+        <option value="online">🟢 Dostupan</option>
+        <option value="busy">🔴 Zauzeto</option>
+        <option value="away">🟡 Odsutan</option>
+      </select>
+      <input id="inpStatusText" type="text" placeholder="Kratka poruka ispod nadimka (max 60 znakova)" maxlength="60" />
+      <button class="btn-enter" onclick="saveStatus()">Spremi status</button>
+    </div>
+  </div>
+
+  <div id="colorModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+      <h3>Boja nadimka <button class="hdr-btn danger" onclick="document.getElementById('colorModal').style.display='none'">✕</button></h3>
+      <div class="color-grid" id="liveColorGrid"></div>
+    </div>
+  </div>
+
+  <div id="adminModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
+    <div class="modal-box">
+      <h3>👑 Admin Panel <button class="hdr-btn danger" onclick="document.getElementById('adminModal').style.display='none'">✕</button></h3>
       <div class="adm-sec"><h4>Utišani korisnici (Mute)</h4><div id="admMuted"></div></div>
       <div class="adm-sec"><h4>Banovani korisnici</h4><div id="admBanned"></div></div>
       <div class="adm-sec"><h4>Izbačeni (Kick)</h4><div id="admKicked"></div></div>
@@ -269,104 +257,64 @@
 
 <script>
   const socket = io({ reconnection: true, reconnectionDelay: 500, reconnectionDelayMax: 3000 });
+  const COLORS = [
+    '#ff3b30', '#2ecc71', '#3498db', '#f1c40f', '#ff8c00', '#9b59b6',
+    '#ff4da6', '#00d2d3', '#ffffff', '#27ae60', '#f38ba8', '#89b4fa',
+    '#f9e2af', '#a6e3a1', '#fab387', '#cba6f7', '#94e2d5', '#bac2de'
+  ];
+
+  let selectedColor = '#3498db';
   let loginMode = 'guest';
   let me = null;
   let activeRoom = 'main';
   let onlineUsers = [];
   let soundEnabled = true;
   let typingTimeout = null;
+  const loadedPvtHistory = new Set();
   const pvtUnread = new Set();
   const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
   sessionStorage.setItem('chatToken', sessionToken);
 
-  // TEMA POZADINE (zadano tamna, korisnik može prebaciti u bijelu)
-  function applyTheme(theme) {
-    const isLight = theme === 'light';
-    document.body.classList.toggle('light-theme', isLight);
-    const btn = document.getElementById('btnTheme');
-    if (btn) btn.textContent = isLight ? '🌙' : '☀️';
-    localStorage.setItem('chatTheme', isLight ? 'light' : 'dark');
+  if (localStorage.getItem('chatTheme') === 'light') {
+    document.body.classList.add('light');
+    document.getElementById('btnTheme').textContent = '🌙';
   }
 
   function toggleTheme() {
-    const next = document.body.classList.contains('light-theme') ? 'dark' : 'light';
-    applyTheme(next);
+    const isLight = document.body.classList.toggle('light');
+    localStorage.setItem('chatTheme', isLight ? 'light' : 'dark');
+    document.getElementById('btnTheme').textContent = isLight ? '🌙' : '☀️';
   }
-  applyTheme(localStorage.getItem('chatTheme') || 'dark');
 
-  // 18 OSNOVNIH I DODATNIH BOJA ZA NADIMAK
-  const NICK_COLORS = [
-    { name: 'Crvena', hex: '#ff3b30' },
-    { name: 'Zelena', hex: '#2ecc71' },
-    { name: 'Plava', hex: '#3498db' },
-    { name: 'Žuta', hex: '#f1c40f' },
-    { name: 'Narančasta', hex: '#ff8c00' },
-    { name: 'Ljubičasta', hex: '#9b59b6' },
-    { name: 'Roza', hex: '#ff4da6' },
-    { name: 'Tirkizna', hex: '#00d2d3' },
-    { name: 'Bijela', hex: '#ffffff' },
-    { name: 'Tamnozelena', hex: '#27ae60' },
-    { name: 'Koraljna', hex: '#f38ba8' },
-    { name: 'Nebesko plava', hex: '#89b4fa' },
-    { name: 'Zlatna', hex: '#f9e2af' },
-    { name: 'Limeta', hex: '#a6e3a1' },
-    { name: 'Breskva', hex: '#fab387' },
-    { name: 'Lavanda', hex: '#cba6f7' },
-    { name: 'Akvamarin', hex: '#94e2d5' },
-    { name: 'Srebrna', hex: '#bac2de' }
-  ];
-
-  let selectedColor = localStorage.getItem('chatNickColor') || NICK_COLORS[0].hex;
-
-  function renderColorGrids() {
-    const lGrid = document.getElementById('loginColorGrid');
-    const cGrid = document.getElementById('chatColorGrid');
-    lGrid.innerHTML = '';
-    cGrid.innerHTML = '';
-
-    const found = NICK_COLORS.find(c => c.hex.toLowerCase() === selectedColor.toLowerCase()) || NICK_COLORS[0];
-    selectedColor = found.hex;
-    document.getElementById('loginColorName').textContent = found.name;
-    document.getElementById('loginColorName').style.color = found.hex === '#ffffff' ? '#3b82f6' : found.hex;
-    document.getElementById('hdrColorDot').style.background = found.hex;
-
-    NICK_COLORS.forEach(c => {
-      const s1 = document.createElement('button');
-      s1.type = 'button';
-      s1.className = 'c-swatch' + (c.hex.toLowerCase() === selectedColor.toLowerCase() ? ' selected' : '');
-      s1.style.background = c.hex;
-      s1.title = c.name;
-      s1.onclick = () => selectNickColor(c.hex, false);
-      lGrid.appendChild(s1);
-
-      const s2 = document.createElement('button');
-      s2.type = 'button';
-      s2.className = 'c-swatch' + (c.hex.toLowerCase() === selectedColor.toLowerCase() ? ' selected' : '');
-      s2.style.background = c.hex;
-      s2.title = c.name;
-      s2.onclick = () => selectNickColor(c.hex, true);
-      cGrid.appendChild(s2);
+  // BOJE
+  function renderColorGrid(containerId, onPick) {
+    const box = document.getElementById(containerId);
+    box.innerHTML = '';
+    COLORS.forEach(c => {
+      const d = document.createElement('div');
+      d.className = 'c-dot' + (c === selectedColor ? ' sel' : '');
+      d.style.background = c;
+      d.onclick = () => {
+        selectedColor = c;
+        box.querySelectorAll('.c-dot').forEach(x => x.classList.remove('sel'));
+        d.classList.add('sel');
+        onPick(c);
+      };
+      box.appendChild(d);
     });
   }
+  renderColorGrid('loginColorGrid', () => {});
 
-  function selectNickColor(hex, inChat) {
-    selectedColor = hex;
-    localStorage.setItem('chatNickColor', hex);
-    renderColorGrids();
-    if (inChat && me) {
-      me.color = hex;
-      socket.emit('changeColor', hex);
-      document.getElementById('chatColorPopup').classList.remove('open');
-    }
+  function openColorModal() {
+    renderColorGrid('liveColorGrid', c => {
+      socket.emit('changeColor', c);
+      document.getElementById('colorModal').style.display = 'none';
+    });
+    document.getElementById('colorModal').style.display = 'flex';
   }
-
-  function toggleChatColorPopup() {
-    document.getElementById('chatColorPopup').classList.toggle('open');
-  }
-  renderColorGrids();
 
   // SMAJLIJI
-  const ALL_QUICK = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','👎','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
+  const QUICK_EMOJIS = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','👎','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
   const EMOJI_CATS = [
     { name: 'Osnovni i izrazi lica', list: ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👻','👽','🤖'] },
     { name: 'Geste, ruke i ljudi', list: ['👍','👎','👊','✊','🤛','🤜','🤞','✌️','🤟','🤘','👌','🤏','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤙','💪','🙏','👏','🤝','🫶','🙌','👐','🤲','💃','🕺','🙋','💁','🤷','🤦','🙇','👑','🎩','🕶️','💍','💄'] },
@@ -377,24 +325,19 @@
 
   function initEmojis() {
     const qBox = document.getElementById('quickEmojis');
-    const pBody = document.getElementById('emojiPopupBody');
+    const pBody = document.getElementById('emojiPopBody');
     const isMobile = window.innerWidth <= 700;
-    const shownQuick = isMobile ? ALL_QUICK.slice(0, 11) : ALL_QUICK;
+    const listToShow = isMobile ? QUICK_EMOJIS.slice(0, 8) : QUICK_EMOJIS;
 
-    shownQuick.forEach(e => {
+    listToShow.forEach(e => {
       const b = document.createElement('button');
       b.className = 'em-btn'; b.textContent = e;
       b.onclick = () => addEmoji(e);
       qBox.appendChild(b);
     });
-
     const more = document.createElement('button');
-    more.className = 'em-more';
-    more.textContent = '😊 Više (300+)';
-    more.onclick = e => {
-      e.stopPropagation();
-      document.getElementById('emojiPopup').classList.toggle('open');
-    };
+    more.className = 'em-more'; more.textContent = '😊 Više (300+)';
+    more.onclick = e => { e.stopPropagation(); document.getElementById('emojiPopup').classList.toggle('open'); };
     qBox.appendChild(more);
 
     EMOJI_CATS.forEach(cat => {
@@ -414,18 +357,10 @@
   }
   initEmojis();
 
-  function closeEmojiPopup() {
-    document.getElementById('emojiPopup').classList.remove('open');
-  }
-
+  function closeEmojiPopup() { document.getElementById('emojiPopup').classList.remove('open'); }
   document.addEventListener('click', e => {
     const wrap = document.getElementById('emojiWrap');
     if (wrap && !wrap.contains(e.target)) closeEmojiPopup();
-    const cPop = document.getElementById('chatColorPopup');
-    const cBtn = document.getElementById('btnColorPop');
-    if (cPop && cBtn && !cPop.contains(e.target) && !cBtn.contains(e.target)) {
-      cPop.classList.remove('open');
-    }
   });
 
   function addEmoji(e) {
@@ -434,7 +369,7 @@
     inp.focus();
   }
 
-  // ZVUK OBAVIJESTI
+  // ZVUK
   function playPing(high = false) {
     if (!soundEnabled) return;
     try {
@@ -475,17 +410,19 @@
     socket.emit('join', { mode: loginMode, name, pass, color: selectedColor, token: sessionToken }, res => {
       if (!res?.ok) { err.textContent = res?.err || 'Greška pri prijavi.'; return; }
       me = res.user;
-      if (me.color) {
-        selectedColor = me.color;
-        localStorage.setItem('chatNickColor', me.color);
-        renderColorGrids();
-      }
+      selectedColor = me.color || selectedColor;
       sessionStorage.setItem('chatUser', JSON.stringify(me));
       document.getElementById('loginScreen').style.display = 'none';
       document.getElementById('chatScreen').style.display = 'flex';
       if (me.isAdmin) {
-        document.getElementById('btnAdminPanel').style.display = 'inline-flex';
-        document.getElementById('btnClearMain').style.display = 'inline-flex';
+        document.getElementById('btnAdminPanel').style.display = 'inline-block';
+        document.getElementById('btnClearMain').style.display = 'inline-block';
+      }
+      if (Array.isArray(res.mainHistory)) {
+        const box = document.getElementById('room-main');
+        box.innerHTML = '';
+        res.mainHistory.forEach(m => renderPubMessage(m, true));
+        box.scrollTop = box.scrollHeight;
       }
     });
   }
@@ -495,7 +432,7 @@
   document.getElementById('msgInput').addEventListener('keydown', e => {
     if (e.key === 'Enter') sendMsg();
     else if (activeRoom !== 'main') {
-      socket.emit('typingPvt', { toName: activeRoom.replace('pvt-', '') });
+      socket.emit('typing', { toName: activeRoom.replace('pvt-', '') });
     }
   });
 
@@ -518,12 +455,23 @@
     if (document.visibilityState === 'visible' && me && !socket.connected) socket.connect();
   });
 
-  function logout() {
-    sessionStorage.removeItem('chatUser');
-    location.reload();
+  function logout() { sessionStorage.removeItem('chatUser'); location.reload(); }
+  socket.on('forceLogout', msg => { alert(msg); logout(); });
+
+  // STATUS
+  function openStatusModal() {
+    document.getElementById('selStatusState').value = me?.statusState || 'online';
+    document.getElementById('inpStatusText').value = me?.statusText || '';
+    document.getElementById('statusModal').style.display = 'flex';
   }
 
-  socket.on('forceLogout', msg => { alert(msg); logout(); });
+  function saveStatus() {
+    const state = document.getElementById('selStatusState').value;
+    const text = document.getElementById('inpStatusText').value.trim().slice(0, 60);
+    if (me) { me.statusState = state; me.statusText = text; }
+    socket.emit('updateStatus', { state, text });
+    document.getElementById('statusModal').style.display = 'none';
+  }
 
   // SOBE I KARTICE
   function toggleSidebarWidth() { document.getElementById('userSidebar').classList.toggle('narrow'); }
@@ -542,6 +490,19 @@
       tab.innerHTML = `<span>PM: ${escHtml(partnerName)}</span><span class="close-tab" onclick="closePvt(event, '${roomId}')">✕</span>`;
       tab.onclick = () => openRoom(roomId);
       document.getElementById('tabs').appendChild(tab);
+    }
+    const key = partnerName.toLowerCase();
+    if (!loadedPvtHistory.has(key)) {
+      loadedPvtHistory.add(key);
+      socket.emit('getPvtHistory', { partnerName }, res => {
+        if (Array.isArray(res?.history) && res.history.length) {
+          const box = document.getElementById('room-' + roomId);
+          if (box && box.children.length === 0) {
+            res.history.forEach(m => renderPvtMessage(m, true));
+            box.scrollTop = box.scrollHeight;
+          }
+        }
+      });
     }
     return roomId;
   }
@@ -577,7 +538,7 @@
     if (activeRoom === roomId) openRoom('main');
   }
 
-  // SLANJE I PRIMANJE PORUKA
+  // PORUKE
   function sendMsg() {
     const inp = document.getElementById('msgInput');
     const text = inp.value.trim();
@@ -600,15 +561,6 @@
     inp.focus();
   }
 
-  function deleteMainMsg(msgId) {
-    socket.emit('deleteMsg', { msgId });
-  }
-
-  socket.on('msgDeleted', data => {
-    const el = document.querySelector(`.msg[data-msgid="${data.msgId}"]`);
-    if (el) el.remove();
-  });
-
   socket.on('sys', text => {
     const box = document.getElementById('room-main');
     const div = document.createElement('div');
@@ -618,41 +570,40 @@
     if (activeRoom === 'main') box.scrollTop = box.scrollHeight;
   });
 
-  socket.on('roomCleared', adminName => {
-    const box = document.getElementById('room-main');
-    box.innerHTML = `<div class="sys-msg">🧹 Admin 👑 ${escHtml(adminName)} je očistio/la glavnu sobu.</div>`;
+  socket.on('clearMain', adminName => {
+    document.getElementById('room-main').innerHTML = `<div class="sys-msg">🧹 Admin 👑 ${escHtml(adminName)} je očistio/la glavnu sobu.</div>`;
   });
 
-  socket.on('pubMsg', data => {
+  function renderPubMessage(data, silent = false) {
     const box = document.getElementById('room-main');
     const isMine = me && data.from.toLowerCase() === me.name.toLowerCase();
-    const isMentioned = me && !isMine && Array.isArray(data.mentions) && data.mentions.includes(me.name.toLowerCase());
+    const isMentioned = me && !isMine && data.html.toLowerCase().includes('@' + me.name.toLowerCase());
 
     const div = document.createElement('div');
     div.className = 'msg' + (isMentioned ? ' mentioned' : '') + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
-    if (data.msgId) div.setAttribute('data-msgid', data.msgId);
+    if (data.msgId) div.setAttribute('data-row-msgid', data.msgId);
 
     const crown = data.isAdmin ? '👑 ' : '';
-    const nickColor = data.color || (data.isAdmin ? '#f1c40f' : '#3b82f6');
-    const adminDelBtn = (me?.isAdmin && data.msgId)
-      ? `<button class="del-msg-btn" onclick="deleteMainMsg('${escAttr(data.msgId)}')">🗑️ Obriši</button>`
-      : '';
-
-    div.innerHTML = `<div class="msg-hdr"><div class="meta"><span class="author" style="color:${escAttr(nickColor)};" onclick="mentionUser('${escAttr(data.from)}')">${crown}${escHtml(data.from)}</span> • ${data.time}</div>${adminDelBtn}</div><div>${data.html}</div>`;
+    const color = data.color || (data.isAdmin ? '#f9e2af' : '#89b4fa');
+    const delBtn = (me?.isAdmin && data.msgId) ? `<button class="del-msg-btn" onclick="deleteMainMsg('${data.msgId}')">🗑️ Obriši</button>` : '';
+    div.innerHTML = `<div class="meta"><span><span class="author" style="color:${color}" onclick="mentionUser('${escAttr(data.from)}')">${crown}${escHtml(data.from)}</span> • ${data.time}</span>${delBtn}</div><div>${data.html}</div>`;
     box.appendChild(div);
 
-    if (!isMine) playPing(isMentioned);
-
-    if (activeRoom === 'main') {
-      box.scrollTop = box.scrollHeight;
-    } else {
-      const tabMain = document.getElementById('tabMain');
-      tabMain.classList.add('unread');
-      tabMain.textContent = '💬 Glavna soba';
+    if (!silent) {
+      if (!isMine) playPing(isMentioned);
+      if (activeRoom === 'main') {
+        box.scrollTop = box.scrollHeight;
+      } else {
+        const tabMain = document.getElementById('tabMain');
+        tabMain.classList.add('unread');
+        tabMain.textContent = '💬 Glavna soba';
+      }
     }
-  });
+  }
 
-  socket.on('pvtMsg', data => {
+  socket.on('pubMsg', data => renderPubMessage(data, false));
+
+  function renderPvtMessage(data, silent = false) {
     if (!me) return;
     const isMine = data.fromName.toLowerCase() === me.name.toLowerCase();
     const partner = isMine ? data.toName : data.fromName;
@@ -661,29 +612,34 @@
 
     const div = document.createElement('div');
     div.className = 'msg' + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
-    if (data.msgId) div.setAttribute('data-msgid', data.msgId);
-
     const crown = data.fromAdmin ? '👑 ' : '';
-    const nickColor = data.fromColor || (data.fromAdmin ? '#f1c40f' : '#3b82f6');
-
-    div.innerHTML = `<div class="msg-hdr"><div class="meta"><span class="author" style="color:${escAttr(nickColor)};">${crown}${escHtml(data.fromName)}</span> • ${data.time}</div></div><div>${data.html}</div>`;
+    const color = data.fromColor || (data.fromAdmin ? '#f9e2af' : '#89b4fa');
+    div.innerHTML = `<div class="meta"><span><span class="author" style="color:${color}">${crown}${escHtml(data.fromName)}</span> • ${data.time}</span></div><div>${data.html}</div>`;
     box.appendChild(div);
 
-    if (!isMine) {
-      playPing(true);
-      document.getElementById('typingBar').style.display = 'none';
+    if (!silent) {
+      if (!isMine) {
+        playPing(true);
+        document.getElementById('typingBar').style.display = 'none';
+      }
+      if (activeRoom === roomId) {
+        box.scrollTop = box.scrollHeight;
+      } else if (!isMine) {
+        document.getElementById('tab-' + roomId)?.classList.add('unread');
+        pvtUnread.add(partner.toLowerCase());
+        renderUsers();
+      }
     }
+  }
 
-    if (activeRoom === roomId) {
-      box.scrollTop = box.scrollHeight;
-    } else if (!isMine) {
-      document.getElementById('tab-' + roomId)?.classList.add('unread');
-      pvtUnread.add(partner.toLowerCase());
-      renderUsers();
-    }
+  socket.on('pvtMsg', data => renderPvtMessage(data, false));
+
+  function deleteMainMsg(msgId) { socket.emit('deleteMsg', { msgId }); }
+  socket.on('msgDeleted', data => {
+    document.querySelectorAll(`.msg[data-row-msgid="${data.msgId}"]`).forEach(el => el.remove());
   });
 
-  socket.on('typingPvt', data => {
+  socket.on('typing', data => {
     if (activeRoom === 'pvt-' + data.fromName) {
       const bar = document.getElementById('typingBar');
       bar.textContent = `✍️ ${data.fromName} piše...`;
@@ -693,9 +649,9 @@
     }
   });
 
-  // SLIKE IZ GALERIJE (RESIZE + JEDAN GUMB ZA BRISANJE + LIGHTBOX)
+  // SLIKE IZ GALERIJE
   function handleImageSelect(e) {
-    const file = e.target.files?.[0];
+    const file = e.target.files?.;
     if (!file || !me) return;
     e.target.value = '';
 
@@ -725,15 +681,17 @@
   }
 
   function deleteImg(msgId) {
-    socket.emit('deleteImg', { msgId });
+    if (activeRoom === 'main') {
+      socket.emit('deleteImg', { room: 'main', msgId });
+    } else {
+      socket.emit('deleteImg', { room: 'pvt', toName: activeRoom.replace('pvt-', ''), msgId });
+    }
   }
 
   socket.on('imgDeleted', data => {
-    const msgEl = document.querySelector(`.msg[data-msgid="${data.msgId}"]`);
-    if (msgEl) {
-      const wrap = msgEl.querySelector('.img-wrap');
-      if (wrap) wrap.outerHTML = `<div class="deleted-img-note">🗑️ Slika je obrisana.</div>`;
-    }
+    document.querySelectorAll(`.img-wrap[data-msgid="${data.msgId}"]`).forEach(el => {
+      el.outerHTML = `<div class="deleted-img-note">🗑️ Slika je obrisana.</div>`;
+    });
   });
 
   function openLightbox(src) {
@@ -741,7 +699,7 @@
     document.getElementById('lightbox').style.display = 'flex';
   }
 
-  // KORISNICI
+  // KORISNICI I STATUSI
   socket.on('userList', list => { onlineUsers = list; renderUsers(); });
 
   function renderUsers() {
@@ -758,12 +716,23 @@
       row.className = 'u-row';
       const crown = u.isAdmin ? '👑 ' : '';
       const muteIcon = u.isMuted ? '🔇 ' : '';
-      const uColor = u.color || (u.isAdmin ? '#f1c40f' : '#3498db');
-      row.innerHTML = `<span class="u-name" style="color:${escAttr(uColor)};">${crown}${muteIcon}${escHtml(u.name)}</span>` + (isUnread ? `<span class="pvt-badge">✉ PVT</span>` : '');
+      const color = u.color || (u.isAdmin ? '#f9e2af' : '#89b4fa');
+      row.innerHTML = `<span class="u-name" style="color:${color}">${crown}${muteIcon}${escHtml(u.name)}</span>` + (isUnread ? `<span class="pvt-badge">✉ PVT</span>` : '');
       row.onclick = () => {
         if (me && u.name.toLowerCase() !== me.name.toLowerCase()) openRoom(ensurePvtRoom(u.name));
       };
       item.appendChild(row);
+
+      const stState = u.statusState || 'online';
+      const stText = (u.statusText || '').trim();
+      if (stState !== 'online' || stText) {
+        const stDiv = document.createElement('div');
+        stDiv.className = 'u-status';
+        const stateLabel = stState === 'busy' ? '🔴 Zauzeto' : (stState === 'away' ? '🟡 Odsutan' : '🟢');
+        stDiv.textContent = stText ? `${stateLabel} • ${stText}` : stateLabel;
+        stDiv.onclick = row.onclick;
+        item.appendChild(stDiv);
+      }
 
       if (me?.isAdmin && u.name.toLowerCase() !== me.name.toLowerCase()) {
         const adm = document.createElement('div');
@@ -777,10 +746,10 @@
     });
   }
 
-  // MINI PLAYER ZA YOUTUBE
+  // MINI PLAYER
   function pinVideo(id) {
     const mp = document.getElementById('miniPlayer');
-    document.getElementById('miniFrameWrap').innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+    document.getElementById('miniFrameWrap').innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
     mp.style.display = 'flex';
   }
 
@@ -789,9 +758,9 @@
     document.getElementById('miniPlayer').style.display = 'none';
   }
 
-  // ADMIN PANEL
+  // ADMIN
   function clearMainRoom() {
-    if (confirm('Obrisati sve poruke u glavnoj sobi za sve korisnike?')) socket.emit('adminAction', { type: 'clearRoom' });
+    if (confirm('Obrisati sve poruke u glavnoj sobi za sve korisnike?')) socket.emit('clearMain');
   }
 
   function openAdminModal() {
@@ -804,7 +773,7 @@
   socket.on('adminData', data => {
     const fill = (elId, arr, actType, label) => {
       const el = document.getElementById(elId);
-      el.innerHTML = arr.length ? '' : '<div style="font-size:12px;color:#6c7086;">Nema zapisa</div>';
+      el.innerHTML = arr.length ? '' : '<div style="font-size:12px;color:var(--muted);">Nema zapisa</div>';
       arr.forEach(n => {
         const r = document.createElement('div');
         r.className = 'adm-row';
