@@ -3,9 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#181825" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
   <title>Balkanci Chat</title>
+  <link rel="stylesheet" href="/style.css?v=7.0" />
   <script src="/socket.io/socket.io.js"></script>
-  <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
 
@@ -57,13 +63,18 @@
       <aside id="userSidebar">
         <div class="sidebar-hdr">
           <span id="userCount">Online (0)</span>
-          <button class="hdr-toggle-sb" onclick="toggleSidebarWidth()">⇄</button>
+          <button class="sb-toggle" onclick="toggleSidebarWidth()">⇄</button>
         </div>
         <div id="userList"></div>
       </aside>
     </div>
 
     <div id="typingBar"></div>
+
+    <div id="replyBar">
+      <span id="replyPreview"></span>
+      <button class="hdr-btn danger" onclick="cancelReply()">✕</button>
+    </div>
 
     <div class="emoji-wrap" id="emojiWrap">
       <div id="emojiPopup">
@@ -79,8 +90,8 @@
     <div class="input-bar">
       <input type="file" id="imgFileInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)" />
       <button class="img-btn" onclick="document.getElementById('imgFileInput').click()" title="Pošalji sliku iz galerije">📷</button>
-      <button id="voiceBtn" class="img-btn" onclick="toggleVoiceRecord()" title="Snimi glasovnu poruku (do 20s)">🎤</button>
-      <input id="msgInput" type="text" placeholder="Napiši poruku, @ime ili link..." autocomplete="off" />
+      <button id="voiceBtn" class="img-btn" onclick="toggleVoiceRecord()" title="Snimi glasovnu poruku">🎤</button>
+      <input id="msgInput" type="text" placeholder="Napiši poruku, @ime ili zalijepi link..." autocomplete="off" />
       <button id="sendBtn" onclick="sendMsg()">Pošalji</button>
     </div>
   </div>
@@ -119,6 +130,6 @@
     </div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=7.0"></script>
 </body>
 </html>

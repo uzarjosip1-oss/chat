@@ -1,4 +1,4 @@
-const socket = io({ reconnection: true, reconnectionDelay: 500, reconnectionDelayMax: 3000 });
+const socket = io({ reconnection: true, reconnectionDelay: 400, reconnectionDelayMax: 2500 });
 const COLORS = [
   '#ff3b30', '#2ecc71', '#3498db', '#f1c40f', '#ff8c00', '#9b59b6',
   '#ff4da6', '#00d2d3', '#ffffff', '#27ae60', '#f38ba8', '#89b4fa',
@@ -12,6 +12,8 @@ let activeRoom = 'main';
 let onlineUsers = [];
 let soundEnabled = true;
 let typingTimeout = null;
+let currentReply = null;
+
 const loadedPvtHistory = new Set();
 const pvtUnread = new Set();
 const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
@@ -67,7 +69,7 @@ function initEmojis() {
   const qBox = document.getElementById('quickEmojis');
   const pBody = document.getElementById('emojiPopBody');
   const isMobile = window.innerWidth <= 700;
-  const listToShow = isMobile ? QUICK_EMOJIS.slice(0, 7) : QUICK_EMOJIS;
+  const listToShow = isMobile ? QUICK_EMOJIS.slice(0, 8) : QUICK_EMOJIS;
 
   listToShow.forEach(e => {
     const b = document.createElement('button');
@@ -139,6 +141,14 @@ function setMode(mode, btn) {
   if (mode === 'admin' && !name.value) name.value = 'Admin';
 }
 
+function renderMainHistory(history) {
+  const box = document.getElementById('room-main');
+  if (!Array.isArray(history)) return;
+  box.innerHTML = '';
+  history.forEach(m => renderPubMessage(m, true));
+  box.scrollTop = box.scrollHeight;
+}
+
 function enterChat() {
   const name = document.getElementById('inpName').value.trim();
   const pass = document.getElementById('inpPass').value.trim();
@@ -156,12 +166,7 @@ function enterChat() {
       document.getElementById('btnAdminPanel').style.display = 'inline-block';
       document.getElementById('btnClearMain').style.display = 'inline-block';
     }
-    if (Array.isArray(res.mainHistory)) {
-      const box = document.getElementById('room-main');
-      box.innerHTML = '';
-      res.mainHistory.forEach(m => renderPubMessage(m, true));
-      box.scrollTop = box.scrollHeight;
-    }
+    renderMainHistory(res.mainHistory);
   });
 }
 
@@ -183,12 +188,7 @@ socket.on('connect', () => {
     socket.emit('resume', { token: sessionToken, name: u.name }, res => {
       if (res?.ok) {
         me = res.user;
-        if (Array.isArray(res.mainHistory)) {
-          const box = document.getElementById('room-main');
-          box.innerHTML = '';
-          res.mainHistory.forEach(m => renderPubMessage(m, true));
-          if (activeRoom === 'main') box.scrollTop = box.scrollHeight;
-        }
+        renderMainHistory(res.mainHistory);
         loadedPvtHistory.clear();
         document.querySelectorAll('.room-box').forEach(el => {
           if (el.id.startsWith('room-pvt-')) {
@@ -219,12 +219,7 @@ document.addEventListener('visibilitychange', () => {
       socket.connect();
     } else {
       socket.emit('resume', { token: sessionToken, name: me.name }, res => {
-        if (res?.ok && Array.isArray(res.mainHistory)) {
-          const box = document.getElementById('room-main');
-          box.innerHTML = '';
-          res.mainHistory.forEach(m => renderPubMessage(m, true));
-          if (activeRoom === 'main') box.scrollTop = box.scrollHeight;
-        }
+        if (res?.ok) renderMainHistory(res.mainHistory);
       });
     }
   }
@@ -292,6 +287,7 @@ function ensurePvtRoom(partnerName) {
 function openRoom(roomId) {
   if (roomId === 'main' && activeRoom === 'main') { toggleSidebarWidth(); return; }
   activeRoom = roomId;
+  cancelReply();
   document.getElementById('typingBar').style.display = 'none';
   closeEmojiPopup();
 
@@ -301,19 +297,19 @@ function openRoom(roomId) {
   const box = document.getElementById('room-' + roomId);
   if (box) { box.classList.add('active'); box.scrollTop = box.scrollHeight; }
 
-  let activeTab = null;
   if (roomId === 'main') {
-    activeTab = document.getElementById('tabMain');
-    activeTab.classList.add('active'); activeTab.classList.remove('unread');
-    activeTab.textContent = 'Glavna soba';
+    const t = document.getElementById('tabMain');
+    t.classList.add('active'); t.classList.remove('unread');
+    t.textContent = 'Glavna soba';
+    t.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
   } else {
-    activeTab = document.getElementById('tab-' + roomId);
-    if (activeTab) { activeTab.classList.add('active'); activeTab.classList.remove('unread'); }
+    const t = document.getElementById('tab-' + roomId);
+    if (t) {
+      t.classList.add('active'); t.classList.remove('unread');
+      t.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+    }
     pvtUnread.delete(roomId.replace('pvt-', '').toLowerCase());
     renderUsers();
-  }
-  if (activeTab && activeTab.scrollIntoView) {
-    activeTab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }
 }
 
@@ -324,6 +320,50 @@ function closePvt(e, roomId) {
   if (activeRoom === roomId) openRoom('main');
 }
 
+// CITIRANJE / ODGOVOR NA PORUKU
+function extractMessagePreview(html) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html || '';
+  if (tmp.querySelector('img')) return '📷 Slika';
+  if (tmp.querySelector('audio')) return '🎤 Glasovna poruka';
+  if (tmp.querySelector('iframe')) return '🎬 YouTube video';
+  const txt = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+  return txt ? txt.slice(0, 80) : 'Poruka';
+}
+
+function setReply(author, previewText) {
+  const cleanPreview = String(previewText || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Poruka';
+  currentReply = {
+    author: String(author || 'Korisnik'),
+    text: cleanPreview,
+    snippet: cleanPreview
+  };
+  let bar = document.getElementById('replyBar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'replyBar';
+    const inpBar = document.querySelector('.input-bar');
+    inpBar.parentNode.insertBefore(bar, inpBar);
+  }
+  bar.innerHTML = `<span>↩️ Odgovor za <b>${escHtml(currentReply.author)}</b>: "${escHtml(currentReply.text)}"</span><button onclick="cancelReply()" title="Odustani">✕</button>`;
+  bar.style.display = 'flex';
+  document.getElementById('msgInput').focus();
+}
+
+function cancelReply() {
+  currentReply = null;
+  const bar = document.getElementById('replyBar');
+  if (bar) bar.style.display = 'none';
+}
+
+function buildReplyQuoteHtml(replyTo) {
+  if (!replyTo || !replyTo.author) return '';
+  const quotedText = String(replyTo.text || replyTo.snippet || '').trim();
+  return quotedText
+    ? `<div class="reply-quote">↩️ <b>${escHtml(replyTo.author)}</b>: ${escHtml(quotedText)}</div>`
+    : `<div class="reply-quote">↩️ <b>${escHtml(replyTo.author)}</b></div>`;
+}
+
 function sendMsg() {
   const inp = document.getElementById('msgInput');
   const text = inp.value.trim();
@@ -331,13 +371,14 @@ function sendMsg() {
   closeEmojiPopup();
 
   if (activeRoom === 'main') {
-    socket.emit('pubMsg', text);
+    socket.emit('pubMsg', { text, replyTo: currentReply });
   } else {
     const toName = activeRoom.replace('pvt-', '');
     const target = onlineUsers.find(u => u.name.toLowerCase() === toName.toLowerCase());
-    socket.emit('pvtMsg', { toId: target?.id, toName, text });
+    socket.emit('pvtMsg', { toId: target?.id, toName, text, replyTo: currentReply });
   }
   inp.value = '';
+  cancelReply();
 }
 
 function mentionUser(name) {
@@ -365,13 +406,51 @@ function renderPubMessage(data, silent = false) {
   const isMentioned = me && !isMine && data.html.toLowerCase().includes('@' + me.name.toLowerCase());
 
   const div = document.createElement('div');
-  div.className = 'msg' + (isMentioned ? ' mentioned' : '') + ((isMine || me?.isAdmin) ? ' can-del-media' : '');
+  div.className = 'msg' + (isMentioned ? ' mentioned' : '') + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
   if (data.msgId) div.setAttribute('data-row-msgid', data.msgId);
 
   const crown = data.isAdmin ? '👑 ' : '';
   const color = data.color || (data.isAdmin ? '#f9e2af' : '#89b4fa');
-  const delBtn = (me?.isAdmin && data.msgId) ? `<button class="del-msg-btn" onclick="deleteMainMsg('${data.msgId}')">🗑️ Obriši</button>` : '';
-  div.innerHTML = `<div class="meta"><span><span class="author" style="color:${color}" onclick="mentionUser('${escAttr(data.from)}')">${crown}${escHtml(data.from)}</span> • ${data.time}</span>${delBtn}</div><div>${data.html}</div>`;
+  const preview = extractMessagePreview(data.html);
+  const quoteHtml = buildReplyQuoteHtml(data.replyTo);
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+
+  const leftSpan = document.createElement('span');
+  leftSpan.innerHTML = `<span class="author" style="color:${color}" onclick="mentionUser('${escAttr(data.from)}')">${crown}${escHtml(data.from)}</span> • ${data.time}`;
+
+  const actionsSpan = document.createElement('span');
+  actionsSpan.style.display = 'inline-flex';
+  actionsSpan.style.alignItems = 'center';
+  actionsSpan.style.gap = '6px';
+
+  const repBtn = document.createElement('button');
+  repBtn.type = 'button';
+  repBtn.className = 'reply-btn';
+  repBtn.title = 'Odgovori';
+  repBtn.textContent = '↩️';
+  repBtn.onclick = () => setReply(data.from, preview);
+  actionsSpan.appendChild(repBtn);
+
+  if (me?.isAdmin && data.msgId) {
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'del-msg-btn';
+    delBtn.title = 'Obriši poruku';
+    delBtn.textContent = '🗑️';
+    delBtn.onclick = () => deleteMainMsg(data.msgId);
+    actionsSpan.appendChild(delBtn);
+  }
+
+  meta.appendChild(leftSpan);
+  meta.appendChild(actionsSpan);
+
+  const body = document.createElement('div');
+  body.innerHTML = quoteHtml + data.html;
+
+  div.appendChild(meta);
+  div.appendChild(body);
   box.appendChild(div);
 
   if (!silent) {
@@ -396,10 +475,33 @@ function renderPvtMessage(data, silent = false) {
   const box = document.getElementById('room-' + roomId);
 
   const div = document.createElement('div');
-  div.className = 'msg' + ((isMine || me?.isAdmin) ? ' can-del-media' : '');
+  div.className = 'msg' + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
   const crown = data.fromAdmin ? '👑 ' : '';
   const color = data.fromColor || (data.fromAdmin ? '#f9e2af' : '#89b4fa');
-  div.innerHTML = `<div class="meta"><span><span class="author" style="color:${color}">${crown}${escHtml(data.fromName)}</span> • ${data.time}</span></div><div>${data.html}</div>`;
+  const preview = extractMessagePreview(data.html);
+  const quoteHtml = buildReplyQuoteHtml(data.replyTo);
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+
+  const leftSpan = document.createElement('span');
+  leftSpan.innerHTML = `<span class="author" style="color:${color}">${crown}${escHtml(data.fromName)}</span> • ${data.time}`;
+
+  const repBtn = document.createElement('button');
+  repBtn.type = 'button';
+  repBtn.className = 'reply-btn';
+  repBtn.title = 'Odgovori';
+  repBtn.textContent = '↩️';
+  repBtn.onclick = () => setReply(data.fromName, preview);
+
+  meta.appendChild(leftSpan);
+  meta.appendChild(repBtn);
+
+  const body = document.createElement('div');
+  body.innerHTML = quoteHtml + data.html;
+
+  div.appendChild(meta);
+  div.appendChild(body);
   box.appendChild(div);
 
   if (!silent) {
@@ -479,55 +581,43 @@ socket.on('imgDeleted', data => {
   });
 });
 
-// GLASOVNE PORUKE (16-bitni mono WAV 16kHz - radi na svakom mobitelu i PC-u)
-let isRecording = false;
-let recStream = null;
-let recCtx = null;
-let recProcessor = null;
-let recSource = null;
-let recBuffers = [];
-let recSampleRate = 16000;
-let recTimer = null;
-let recSeconds = 0;
-
-function downsampleTo16k(float32Arr, origRate) {
-  if (origRate <= 16000) return float32Arr;
-  const ratio = origRate / 16000;
-  const newLen = Math.round(float32Arr.length / ratio);
-  const res = new Float32Array(newLen);
-  let offsetResult = 0;
-  let offsetBuffer = 0;
-  while (offsetResult < res.length) {
-    const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
-    let accum = 0, count = 0;
-    for (let i = offsetBuffer; i < nextOffsetBuffer && i < float32Arr.length; i++) {
-      accum += float32Arr[i];
-      count++;
-    }
-    res[offsetResult] = count > 0 ? accum / count : 0;
-    offsetResult++;
-    offsetBuffer = nextOffsetBuffer;
-  }
-  return res;
+function openLightbox(src) {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').style.display = 'flex';
 }
 
-function encodeWavBase64(chunks, origRate) {
+// UNIVERZALNE WAV GLASOVNE PORUKE (MOBITEL + PC)
+let audioCtx = null;
+let micStream = null;
+let scriptNode = null;
+let wavChunks = [];
+let isRecording = false;
+let recTimer = null;
+let recSec = 0;
+
+function encodeWavBase64(chunks, sampleRate) {
   let totalLen = 0;
-  for (const c of chunks) totalLen += c.length;
-  const merged = new Float32Array(totalLen);
+  for (let i = 0; i < chunks.length; i++) totalLen += chunks[i].length;
+  const targetRate = 16000;
+  const ratio = sampleRate / targetRate;
+  const newLen = Math.floor(totalLen / ratio);
+  const samples = new Int16Array(newLen);
+
+  let flat = new Float32Array(totalLen);
   let offset = 0;
-  for (const c of chunks) {
-    merged.set(c, offset);
-    offset += c.length;
+  for (let i = 0; i < chunks.length; i++) {
+    flat.set(chunks[i], offset);
+    offset += chunks[i].length;
   }
-  const samples = downsampleTo16k(merged, origRate);
-  const targetRate = origRate <= 16000 ? origRate : 16000;
+  for (let i = 0; i < newLen; i++) {
+    const s = Math.max(-1, Math.min(1, flat[Math.floor(i * ratio)] || 0));
+    samples[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+  }
+
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
+  const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
 
-  const writeStr = (pos, str) => {
-    for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
-  };
   writeStr(0, 'RIFF');
   view.setUint32(4, 36 + samples.length * 2, true);
   writeStr(8, 'WAVE');
@@ -542,95 +632,81 @@ function encodeWavBase64(chunks, origRate) {
   writeStr(36, 'data');
   view.setUint32(40, samples.length * 2, true);
 
-  let idx = 44;
-  for (let i = 0; i < samples.length; i++) {
-    const s = Math.max(-1, Math.min(1, samples[i]));
-    view.setInt16(idx, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-    idx += 2;
+  let pos = 44;
+  for (let i = 0; i < samples.length; i++, pos += 2) {
+    view.setInt16(pos, samples[i], true);
   }
 
   const bytes = new Uint8Array(buffer);
-  let binary = '';
-  const step = 8192;
-  for (let i = 0; i < bytes.length; i += step) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
-  }
-  return 'data:audio/wav;base64,' + btoa(binary);
+  let bin = '';
+  for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+  return 'data:audio/wav;base64,' + btoa(bin);
 }
 
 async function toggleVoiceRecord() {
   const btn = document.getElementById('voiceBtn');
   if (isRecording) {
-    stopVoiceRecording(true);
+    stopAndSendWav();
     return;
   }
-
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert('Tvoj preglednik ne podržava snimanje zvuka.');
+  if (!navigator.mediaDevices?.getUserMedia) {
+    alert('Preglednik ne podržava snimanje zvuka.');
     return;
   }
-
   try {
-    recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    recCtx = new AudioCtx();
-    if (recCtx.state === 'suspended') await recCtx.resume();
-    recSampleRate = recCtx.sampleRate || 44100;
-    recBuffers = [];
-
-    recSource = recCtx.createMediaStreamSource(recStream);
-    recProcessor = recCtx.createScriptProcessor(4096, 1, 1);
-    recProcessor.onaudioprocess = e => {
-      if (!isRecording) return;
-      const input = e.inputBuffer.getChannelData(0);
-      recBuffers.push(new Float32Array(input));
-    };
-    recSource.connect(recProcessor);
-    recProcessor.connect(recCtx.destination);
-
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContextClass();
+    const source = audioCtx.createMediaStreamSource(micStream);
+    scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
+    wavChunks = [];
     isRecording = true;
-    recSeconds = 0;
+
+    scriptNode.onaudioprocess = e => {
+      if (!isRecording) return;
+      wavChunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    };
+
+    source.connect(scriptNode);
+    scriptNode.connect(audioCtx.destination);
+
+    recSec = 0;
     btn.classList.add('recording');
     btn.textContent = '⏹ 0s';
-
     recTimer = setInterval(() => {
-      recSeconds++;
-      btn.textContent = `⏹ ${recSeconds}s`;
-      if (recSeconds >= 12) stopVoiceRecording(true);
+      recSec++;
+      btn.textContent = `⏹ ${recSec}s`;
+      if (recSec >= 12) stopAndSendWav();
     }, 1000);
-  } catch (err) {
-    alert('Nije dopušten pristup mikrofonu. Provjeri dopuštenja u pregledniku.');
+  } catch (_) {
+    alert('Nije dopušten pristup mikrofonu.');
   }
 }
 
-function stopVoiceRecording(send) {
-  const btn = document.getElementById('voiceBtn');
+function stopAndSendWav() {
+  if (!isRecording) return;
   isRecording = false;
   clearInterval(recTimer);
+
+  const btn = document.getElementById('voiceBtn');
   btn.classList.remove('recording');
   btn.textContent = '🎤';
 
-  try { if (recProcessor) recProcessor.disconnect(); } catch (_) {}
-  try { if (recSource) recSource.disconnect(); } catch (_) {}
-  try { if (recStream) recStream.getTracks().forEach(t => t.stop()); } catch (_) {}
-  try { if (recCtx) recCtx.close(); } catch (_) {}
+  const rate = audioCtx ? audioCtx.sampleRate : 44100;
+  try { scriptNode?.disconnect(); } catch (_) {}
+  try { micStream?.getTracks().forEach(t => t.stop()); } catch (_) {}
+  try { audioCtx?.close(); } catch (_) {}
 
-  if (!send || !recBuffers.length || !me) return;
-
-  const wavDataUrl = encodeWavBase64(recBuffers, recSampleRate);
-  recBuffers = [];
-
-  if (wavDataUrl.length > 480000) {
-    alert('Glasovna poruka je preduga.');
-    return;
-  }
+  if (!wavChunks.length) return;
+  const dataUrl = encodeWavBase64(wavChunks, rate);
+  wavChunks = [];
 
   if (activeRoom === 'main') {
-    socket.emit('pubVoice', { audio: wavDataUrl });
+    socket.emit('pubVoice', { audio: dataUrl });
   } else {
     const toName = activeRoom.replace('pvt-', '');
     const target = onlineUsers.find(u => u.name.toLowerCase() === toName.toLowerCase());
-    socket.emit('pvtVoice', { toId: target?.id, toName, audio: wavDataUrl });
+    socket.emit('pvtVoice', { toId: target?.id, toName, audio: dataUrl });
   }
 }
 
@@ -648,11 +724,7 @@ socket.on('voiceDeleted', data => {
   });
 });
 
-function openLightbox(src) {
-  document.getElementById('lightboxImg').src = src;
-  document.getElementById('lightbox').style.display = 'flex';
-}
-
+// KORISNICI I STATUSI
 socket.on('userList', list => { onlineUsers = list; renderUsers(); });
 
 function renderUsers() {
