@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#11111b" />
+  <meta name="theme-color" content="#181825" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Balkanci Chat</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="apple-touch-icon" href="/icon.svg" />
-  <link rel="stylesheet" href="/style.css" />
+  <title>Balkanci Chat</title>
+  <link rel="stylesheet" href="/style.css?v=7.0" />
   <script src="/socket.io/socket.io.js"></script>
 </head>
 <body>
@@ -63,7 +63,7 @@
       <aside id="userSidebar">
         <div class="sidebar-hdr">
           <span id="userCount">Online (0)</span>
-          <button style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;" onclick="toggleSidebarWidth()">⇄</button>
+          <button class="sb-toggle" onclick="toggleSidebarWidth()">⇄</button>
         </div>
         <div id="userList"></div>
       </aside>
@@ -71,11 +71,9 @@
 
     <div id="typingBar"></div>
 
-    <div id="replyBar" class="reply-preview-bar" style="display:none;">
-      <div class="reply-preview-txt">
-        <strong id="replyToAuthor"></strong>: <span id="replyToSnippet"></span>
-      </div>
-      <button class="reply-cancel-btn" onclick="cancelReply()" title="Odustani od odgovora">✕</button>
+    <div id="replyBar">
+      <span id="replyPreview"></span>
+      <button class="hdr-btn danger" onclick="cancelReply()">✕</button>
     </div>
 
     <div class="emoji-wrap" id="emojiWrap">
@@ -92,7 +90,7 @@
     <div class="input-bar">
       <input type="file" id="imgFileInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)" />
       <button class="img-btn" onclick="document.getElementById('imgFileInput').click()" title="Pošalji sliku iz galerije">📷</button>
-      <button id="btnVoice" class="img-btn" onclick="toggleVoiceRecord()" title="Snimi glasovnu poruku">🎤</button>
+      <button id="voiceBtn" class="img-btn" onclick="toggleVoiceRecord()" title="Snimi glasovnu poruku">🎤</button>
       <input id="msgInput" type="text" placeholder="Napiši poruku, @ime ili zalijepi link..." autocomplete="off" />
       <button id="sendBtn" onclick="sendMsg()">Pošalji</button>
     </div>
@@ -132,6 +130,6 @@
     </div>
   </div>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=7.0"></script>
 </body>
 </html>
