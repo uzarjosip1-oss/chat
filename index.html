@@ -7,7 +7,7 @@
   <title>Balkanci Chat</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/style.css?v=7.9" />
+  <link rel="stylesheet" href="/style.css?v=8.0" />
 </head>
 <body>
 
@@ -58,7 +58,6 @@
           <span>📌 <span id="pinnedNoticeText"></span></span>
           <button type="button" id="btnUnpinBar" onclick="clearPinnedNotice()" style="display:none;">✕</button>
         </div>
-
         <div id="room-main" class="room-box active"></div>
       </div>
 
@@ -72,8 +71,8 @@
     </div>
 
     <div class="bottom-dock">
+      <div id="replyBar" style="display:none;"></div>
       <div id="typingBar"></div>
-      <div id="replyBar"></div>
 
       <div class="emoji-wrap" id="emojiWrap">
         <div id="emojiPopup">
@@ -170,6 +169,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=7.9"></script>
+  <script src="/app.js?v=8.0"></script>
 </body>
 </html>
