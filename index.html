@@ -74,7 +74,7 @@
     .msg.mentioned { border-left-color: #ff8c00; background: rgba(255, 140, 0, 0.14); }
     .msg .meta { font-size: 11px; color: var(--muted); margin-bottom: 3px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .msg .author { font-weight: bold; cursor: pointer; }
-    .mention-tag { background: rgba(52, 152, 219, 0.22); color: var(--accent); padding: 1px 4px; border-radius: 4px; font-weight: bold; }
+    .mention, .mention-tag { background: rgba(52, 152, 219, 0.22); color: var(--accent); padding: 1px 4px; border-radius: 4px; font-weight: bold; }
     .chat-link { color: var(--accent); text-decoration: underline; word-break: break-all; }
     .sys-msg { text-align: center; font-size: 12px; color: var(--muted); font-style: italic; padding: 2px 0; }
     .del-msg-btn { background: transparent; border: none; color: #ff3b30; cursor: pointer; font-size: 11px; opacity: 0.85; }
@@ -432,7 +432,7 @@
   document.getElementById('msgInput').addEventListener('keydown', e => {
     if (e.key === 'Enter') sendMsg();
     else if (activeRoom !== 'main') {
-      socket.emit('typing', { toName: activeRoom.replace('pvt-', '') });
+      socket.emit('typingPvt', { toName: activeRoom.replace('pvt-', '') });
     }
   });
 
@@ -570,7 +570,7 @@
     if (activeRoom === 'main') box.scrollTop = box.scrollHeight;
   });
 
-  socket.on('clearMain', adminName => {
+  socket.on('roomCleared', adminName => {
     document.getElementById('room-main').innerHTML = `<div class="sys-msg">🧹 Admin 👑 ${escHtml(adminName)} je očistio/la glavnu sobu.</div>`;
   });
 
@@ -639,7 +639,7 @@
     document.querySelectorAll(`.msg[data-row-msgid="${data.msgId}"]`).forEach(el => el.remove());
   });
 
-  socket.on('typing', data => {
+  socket.on('typingPvt', data => {
     if (activeRoom === 'pvt-' + data.fromName) {
       const bar = document.getElementById('typingBar');
       bar.textContent = `✍️ ${data.fromName} piše...`;
@@ -651,7 +651,7 @@
 
   // SLIKE IZ GALERIJE
   function handleImageSelect(e) {
-    const file = e.target.files?.;
+    const file = e.target.files?.[0];
     if (!file || !me) return;
     e.target.value = '';
 
@@ -760,7 +760,7 @@
 
   // ADMIN
   function clearMainRoom() {
-    if (confirm('Obrisati sve poruke u glavnoj sobi za sve korisnike?')) socket.emit('clearMain');
+    if (confirm('Obrisati sve poruke u glavnoj sobi za sve korisnike?')) socket.emit('adminAction', { type: 'clearRoom' });
   }
 
   function openAdminModal() {
@@ -788,7 +788,7 @@
   });
 
   function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-  function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }
+  function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
 </script>
 </body>
 </html>
