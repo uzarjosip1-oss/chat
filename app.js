@@ -14,6 +14,7 @@ let soundEnabled = true;
 let typingTimeout = null;
 let currentReply = null;
 let currentPinnedNotice = '';
+let initialHistoryLoaded = false;
 
 const loadedPvtHistory = new Set();
 const pvtUnread = new Set();
@@ -150,22 +151,20 @@ function setMode(mode, btn) {
   if (mode === 'admin' && name && !name.value) name.value = 'Admin';
 }
 
-// STABILNO PRILAGOĐAVANJE EKRANA NA MOBITELU (PVT + TIPKOVNICA)
+// MOBILNI VIEWPORT I SPUŠTANJE PORUKA NA DNO
 function scrollActiveRoomToBottom() {
   const box = document.getElementById('room-' + activeRoom);
   if (box) box.scrollTop = box.scrollHeight;
 }
 
 function syncMobileViewport() {
-  if (!window.visualViewport) return;
-  const vv = window.visualViewport;
-  const chat = document.getElementById('chatScreen');
-  if (chat && chat.style.display !== 'none') {
-    chat.style.height = vv.height + 'px';
-    chat.style.maxHeight = vv.height + 'px';
+  const cs = document.getElementById('chatScreen');
+  if (!cs || cs.style.display === 'none') return;
+  if (window.visualViewport) {
+    cs.style.height = window.visualViewport.height + 'px';
     window.scrollTo(0, 0);
-    requestAnimationFrame(scrollActiveRoomToBottom);
   }
+  scrollActiveRoomToBottom();
 }
 
 if (window.visualViewport) {
@@ -173,7 +172,12 @@ if (window.visualViewport) {
   window.visualViewport.addEventListener('scroll', syncMobileViewport);
 }
 
-// PRIKVAČENA OBAVIJEST (TOČNO ŠIRINE MAIN PROZORA, SKRIVENA DOK SE NE ZADA)
+document.getElementById('msgInput')?.addEventListener('focus', () => {
+  setTimeout(syncMobileViewport, 120);
+  setTimeout(scrollActiveRoomToBottom, 320);
+});
+
+// PRIKVAČENA OBAVIJEST (TOČNO ŠIRINE MAIN PROZORA)
 function extractNoticeText(raw) {
   if (!raw) return '';
   if (typeof raw === 'string') {
@@ -252,6 +256,7 @@ function renderMainHistory(history) {
   box.innerHTML = '';
   history.forEach(m => renderPubMessage(m, true));
   box.scrollTop = box.scrollHeight;
+  initialHistoryLoaded = true;
 }
 
 function enterChat() {
@@ -267,10 +272,10 @@ function enterChat() {
     sessionStorage.setItem('chatUser', JSON.stringify(me));
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('chatScreen').style.display = 'flex';
-    syncMobileViewport();
     updateRoleUI();
     applyPinnedNotice(res.pinnedNotice);
     renderMainHistory(res.history || res.mainHistory);
+    syncMobileViewport();
   });
 }
 
@@ -287,20 +292,12 @@ document.getElementById('inpName')?.addEventListener('input', e => {
 
 document.getElementById('inpName')?.addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
 document.getElementById('inpPass')?.addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
-
-const msgInputEl = document.getElementById('msgInput');
-if (msgInputEl) {
-  msgInputEl.addEventListener('focus', () => {
-    setTimeout(syncMobileViewport, 120);
-    setTimeout(scrollActiveRoomToBottom, 300);
-  });
-  msgInputEl.addEventListener('keydown', e => {
-    if (e.key === 'Enter') sendMsg();
-    else if (activeRoom !== 'main') {
-      socket.emit('typing', { toName: activeRoom.replace('pvt-', '') });
-    }
-  });
-}
+document.getElementById('msgInput')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendMsg();
+  else if (activeRoom !== 'main') {
+    socket.emit('typing', { toName: activeRoom.replace('pvt-', '') });
+  }
+});
 
 socket.on('connect', () => {
   const st = document.getElementById('connStatus');
@@ -316,21 +313,10 @@ socket.on('connect', () => {
         me = res.user;
         updateRoleUI();
         applyPinnedNotice(res.pinnedNotice);
-        renderMainHistory(res.history || res.mainHistory);
-        loadedPvtHistory.clear();
-        document.querySelectorAll('.room-box').forEach(el => {
-          if (el.id.startsWith('room-pvt-')) {
-            const partner = el.id.replace('room-pvt-', '');
-            el.innerHTML = '';
-            loadedPvtHistory.add(partner.toLowerCase());
-            socket.emit('getPvtHistory', { partnerName: partner }, r => {
-              if (Array.isArray(r?.history)) {
-                r.history.forEach(m => renderPvtMessage(m, true));
-                if (activeRoom === 'pvt-' + partner) el.scrollTop = el.scrollHeight;
-              }
-            });
-          }
-        });
+        // NE brišemo postojeće poruke u sobi kako YouTube video ne bi stao!
+        if (!initialHistoryLoaded) {
+          renderMainHistory(res.history || res.mainHistory);
+        }
       }
     });
   }
@@ -351,23 +337,12 @@ socket.on('roleUpdated', data => {
   sessionStorage.setItem('chatUser', JSON.stringify(me));
   updateRoleUI();
   renderUsers();
-  socket.emit('resume', { token: sessionToken, name: me.name }, res => {
-    if (res?.ok) renderMainHistory(res.history || res.mainHistory);
-  });
 });
 
+// Povratak na tab NE ponovno iscrtava glavnu sobu (YouTube nastavlja svirati bez prekida)
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && me) {
-    if (!socket.connected) {
-      socket.connect();
-    } else {
-      socket.emit('resume', { token: sessionToken, name: me.name }, res => {
-        if (res?.ok) {
-          applyPinnedNotice(res.pinnedNotice);
-          renderMainHistory(res.history || res.mainHistory);
-        }
-      });
-    }
+  if (document.visibilityState === 'visible' && me && !socket.connected) {
+    socket.connect();
   }
 });
 
@@ -458,6 +433,7 @@ function openRoom(roomId) {
     pvtUnread.delete(roomId.replace('pvt-', '').toLowerCase());
     renderUsers();
   }
+  setTimeout(scrollActiveRoomToBottom, 50);
 }
 
 function closePvt(e, roomId) {
@@ -467,28 +443,22 @@ function closePvt(e, roomId) {
   if (activeRoom === roomId) openRoom('main');
 }
 
-// CITIRANJE / ODGOVOR NA PORUKU (UKLJUČUJUĆI SLIKE I YOUTUBE VIDEO)
-function extractYouTubeIdFromStr(str) {
-  const m = String(str || '').match(/(?:youtube\.com\/embed\/|youtu\.be\/|youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/);
-  return m ? m[1] : null;
+// CITIRANJE / ODGOVOR NA PORUKU (SLIKA + YOUTUBE + TEKST)
+function extractYouTubeIdFromTextOrUrl(str) {
+  const m = String(str || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i);
+  return m ? m[1] : '';
 }
 
 function extractMessageQuoteData(html) {
   const tmp = document.createElement('div');
   tmp.innerHTML = html || '';
-
-  const imgEl = tmp.querySelector('img.chat-img') || tmp.querySelector('img');
-  if (imgEl && imgEl.getAttribute('src')) {
-    return {
-      text: '📷 Slika',
-      image: imgEl.getAttribute('src'),
-      ytId: ''
-    };
+  const imgEl = tmp.querySelector('img.chat-img');
+  if (imgEl && imgEl.src) {
+    return { text: '📷 Slika', image: imgEl.src, ytId: '' };
   }
-
-  const ytBox = tmp.querySelector('.yt-box');
-  const ytIframe = tmp.querySelector('iframe');
-  const ytId = ytBox?.getAttribute('data-ytid') || extractYouTubeIdFromStr(ytIframe?.getAttribute('src') || html);
+  const ytBox = tmp.querySelector('.yt-box[data-ytid]');
+  const iframeEl = tmp.querySelector('iframe');
+  const ytId = (ytBox && ytBox.getAttribute('data-ytid')) || extractYouTubeIdFromTextOrUrl(iframeEl?.src || tmp.innerHTML);
   if (ytId) {
     return {
       text: '🎬 YouTube video',
@@ -496,43 +466,31 @@ function extractMessageQuoteData(html) {
       ytId
     };
   }
-
-  if (tmp.querySelector('audio')) {
-    return { text: '🎤 Glasovna poruka', image: '', ytId: '' };
-  }
-
+  if (tmp.querySelector('audio')) return { text: '🎤 Glasovna poruka', image: '', ytId: '' };
   const txt = (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
   return { text: txt ? txt.slice(0, 80) : 'Poruka', image: '', ytId: '' };
 }
 
 function setReply(author, quoteData) {
-  const info = typeof quoteData === 'object' && quoteData !== null
-    ? quoteData
-    : { text: String(quoteData || 'Poruka'), image: '', ytId: '' };
-  const cleanPreview = String(info.text || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Poruka';
-
+  const q = typeof quoteData === 'string'
+    ? { text: quoteData, image: '', ytId: '' }
+    : (quoteData || { text: 'Poruka', image: '', ytId: '' });
+  const cleanPreview = String(q.text || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Poruka';
   currentReply = {
     author: String(author || 'Korisnik'),
     text: cleanPreview,
     snippet: cleanPreview,
-    image: String(info.image || ''),
-    ytId: String(info.ytId || '')
+    image: q.image || '',
+    ytId: q.ytId || ''
   };
-
-  let bar = document.getElementById('replyBar');
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.id = 'replyBar';
-    const dock = document.querySelector('.bottom-dock') || document.querySelector('.input-bar').parentNode;
-    dock.insertBefore(bar, dock.firstChild);
+  const bar = document.getElementById('replyBar');
+  if (bar) {
+    const thumbHtml = currentReply.image
+      ? `<img class="reply-bar-thumb" src="${currentReply.image}" alt="" />`
+      : '';
+    bar.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">${thumbHtml}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">↩️ Odgovor za <b>${escHtml(currentReply.author)}</b>: "${escHtml(currentReply.text)}"</span></span><button type="button" onclick="cancelReply()" title="Odustani">✕</button>`;
+    bar.style.display = 'flex';
   }
-
-  const thumbHtml = currentReply.image
-    ? `<img class="reply-bar-thumb" src="${escAttr(currentReply.image)}" alt="" />`
-    : '';
-
-  bar.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">${thumbHtml}<span>↩️ Odgovor za <b>${escHtml(currentReply.author)}</b>: "${escHtml(currentReply.text)}"</span></span><button type="button" onclick="cancelReply()" title="Odustani">✕</button>`;
-  bar.style.display = 'flex';
   document.getElementById('msgInput')?.focus();
 }
 
@@ -546,18 +504,17 @@ function buildReplyQuoteHtml(replyTo) {
   if (!replyTo || !replyTo.author) return '';
   const quotedText = String(replyTo.text || replyTo.snippet || '').trim();
   const imgSrc = String(replyTo.image || '').trim();
-  const ytId = String(replyTo.ytId || '').trim();
-
+  const ytId = String(replyTo.ytId || '').trim() || extractYouTubeIdFromTextOrUrl(imgSrc);
   let thumbHtml = '';
   if (imgSrc) {
-    if (ytId && /^[a-zA-Z0-9_-]{11}$/.test(ytId)) {
-      thumbHtml = `<img class="reply-thumb" src="${escAttr(imgSrc)}" alt="Video" title="Pokreni video u mini-playeru" onclick="pinVideo('${ytId}')" />`;
-    } else {
-      thumbHtml = `<img class="reply-thumb" src="${escAttr(imgSrc)}" alt="Slika" title="Povećaj sliku" onclick="openLightbox(this.src)" />`;
+    if (ytId) {
+      thumbHtml = `<img class="reply-thumb" src="${escHtml(imgSrc)}" onclick="pinVideo('${escAttr(ytId)}')" title="Pokreni video" />`;
+    } else if (imgSrc.startsWith('data:image/')) {
+      thumbHtml = `<img class="reply-thumb" src="${imgSrc}" onclick="openLightbox(this.src)" title="Otvori sliku" />`;
     }
   }
-
-  return `<div class="reply-quote">${thumbHtml}<div class="reply-quote-text">↩️ <b>${escHtml(replyTo.author)}</b>${quotedText ? ': ' + escHtml(quotedText) : ''}</div></div>`;
+  const label = quotedText ? `<b>${escHtml(replyTo.author)}</b>: ${escHtml(quotedText)}` : `<b>${escHtml(replyTo.author)}</b>`;
+  return `<div class="reply-quote" style="display:flex;align-items:center;gap:8px;">${thumbHtml}<span>↩️ ${label}</span></div>`;
 }
 
 function sendMsg() {
@@ -593,29 +550,30 @@ socket.on('sys', text => {
 });
 
 socket.on('clearMain', adminName => {
-  const box = document.getElementById('room-main');
-  if (box) {
-    box.innerHTML = `<div class="sys-msg">🧹 Admin 👑 ${escHtml(adminName)} je očistio/la glavnu sobu.</div>`;
-  }
+  document.getElementById('room-main').innerHTML = `<div class="sys-msg">🧹 Admin 👑 ${escHtml(adminName)} je očistio/la glavnu sobu.</div>`;
 });
 
-// PRAVILA BRISANJA: Svatko svoje; Moderator svoje + svih korisnika osim Admina; Admin sve
-function canDeletePubMessage(data) {
-  if (!me || !data || !data.msgId) return false;
-  const isMine = data.from && data.from.toLowerCase() === me.name.toLowerCase();
+// PRAVILA BRISANJA:
+// 1) Admin može obrisati SVE
+// 2) Moderator može obrisati SVOJE + SVE ostale osim Adminovih
+// 3) Običan korisnik / Gost može obrisati SVOJ VLASTITI post
+function canDeleteMessage(msgAuthor, msgIsAdmin) {
+  if (!me) return false;
+  const isMine = String(msgAuthor || '').toLowerCase() === me.name.toLowerCase();
   if (me.isAdmin) return true;
-  if (me.isMod) return isMine || !data.isAdmin;
-  return isMine;
+  if (isMine) return true;
+  if (me.isMod && !msgIsAdmin) return true;
+  return false;
 }
 
 function renderPubMessage(data, silent = false) {
   const box = document.getElementById('room-main');
   const isMine = me && data.from.toLowerCase() === me.name.toLowerCase();
   const isMentioned = me && !isMine && data.html.toLowerCase().includes('@' + me.name.toLowerCase());
-  const canDelete = canDeletePubMessage(data);
+  const canDel = canDeleteMessage(data.from, !!data.isAdmin);
 
   const div = document.createElement('div');
-  div.className = 'msg' + (isMentioned ? ' mentioned' : '') + (canDelete ? ' can-del-img' : '');
+  div.className = 'msg' + (isMentioned ? ' mentioned' : '') + (canDel ? ' can-del-img' : '');
   if (data.msgId) div.setAttribute('data-row-msgid', data.msgId);
 
   const badge = data.isAdmin ? '👑 ' : (data.isMod ? '🛡️ ' : '');
@@ -642,7 +600,7 @@ function renderPubMessage(data, silent = false) {
   repBtn.onclick = () => setReply(data.from, quoteData);
   actionsSpan.appendChild(repBtn);
 
-  if (canDelete) {
+  if (canDel && data.msgId) {
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'del-msg-btn';
@@ -745,7 +703,7 @@ socket.on('typing', data => {
   }
 });
 
-// SLIKE IZ GALERIJE (PODRŽAVA I ODGOVOR)
+// SLIKE IZ GALERIJE (UZ PODRŠKU ZA REPLY)
 function handleImageSelect(e) {
   const file = e.target.files?.[0];
   if (!file || !me) return;
@@ -762,15 +720,16 @@ function handleImageSelect(e) {
       canvas.width = w; canvas.height = h;
       canvas.getContext('2d').drawImage(img, 0, 0, w, h);
       const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      const replyPayload = currentReply;
+      cancelReply();
 
       if (activeRoom === 'main') {
-        socket.emit('pubImg', { img: dataUrl, replyTo: currentReply });
+        socket.emit('pubImg', { img: dataUrl, replyTo: replyPayload });
       } else {
         const toName = activeRoom.replace('pvt-', '');
         const target = onlineUsers.find(u => u.name.toLowerCase() === toName.toLowerCase());
-        socket.emit('pvtImg', { toId: target?.id, toName, img: dataUrl, replyTo: currentReply });
+        socket.emit('pvtImg', { toId: target?.id, toName, img: dataUrl, replyTo: replyPayload });
       }
-      cancelReply();
     };
     img.src = ev.target.result;
   };
@@ -796,7 +755,7 @@ function openLightbox(src) {
   document.getElementById('lightbox').style.display = 'flex';
 }
 
-// UNIVERZALNE WAV GLASOVNE PORUKE (MOBITEL + PC, PODRŽAVA I ODGOVOR)
+// UNIVERZALNE WAV GLASOVNE PORUKE (MOBITEL + PC, UZ PODRŠKU ZA REPLY)
 let audioCtx = null;
 let micStream = null;
 let scriptNode = null;
@@ -911,15 +870,16 @@ function stopAndSendWav() {
   if (!wavChunks.length) return;
   const dataUrl = encodeWavBase64(wavChunks, rate);
   wavChunks = [];
+  const replyPayload = currentReply;
+  cancelReply();
 
   if (activeRoom === 'main') {
-    socket.emit('pubVoice', { audio: dataUrl, replyTo: currentReply });
+    socket.emit('pubVoice', { audio: dataUrl, replyTo: replyPayload });
   } else {
     const toName = activeRoom.replace('pvt-', '');
     const target = onlineUsers.find(u => u.name.toLowerCase() === toName.toLowerCase());
-    socket.emit('pvtVoice', { toId: target?.id, toName, audio: dataUrl, replyTo: currentReply });
+    socket.emit('pvtVoice', { toId: target?.id, toName, audio: dataUrl, replyTo: replyPayload });
   }
-  cancelReply();
 }
 
 function deleteVoice(msgId) {
