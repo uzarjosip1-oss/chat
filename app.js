@@ -1,1323 +1,1286 @@
-const socket = io({
-  reconnection: true,
-  reconnectionAttempts: Infinity,
-  reconnectionDelay: 1000,
-  reconnectionDelayMax: 5000
-});
+(function () {
+  const socket = io();
 
-const ALLOWED_COLORS = [
-  '#38bdf8', '#4ade80', '#facc15', '#fb923c', '#f87171', '#f472b6',
-  '#c084fc', '#818cf8', '#2dd4bf', '#a3e635', '#fbbf24', '#f97316',
-  '#ef4444', '#ec4899', '#a855f7', '#6366f1', '#14b8a6', '#e2e8f0'
-];
+  const COLORS = [
+    '#38bdf8', '#4ade80', '#facc15', '#fb923c', '#f87171', '#f472b6',
+    '#c084fc', '#818cf8', '#2dd4bf', '#a3e635', '#fbbf24', '#f97316',
+    '#ef4444', '#ec4899', '#a855f7', '#6366f1', '#14b8a6', '#e2e8f0'
+  ];
 
-const QUICK_EMOJIS = [
-  '😀', '😂', '🤣', '😍', '🥰', '😎', '😉', '😢', '😭', '😡',
-  '👍', '👎', '❤️', '🔥', '🎉', '🥂', '🍻', '☕', '🎶', '👏',
-  '🙏', '💯', '🇭🇷', '🇧🇦', '🇷🇸', '🇸🇮', '🇲🇪', '🇲🇰', '👑', '🛡️'
-];
+  const EMOJI_CATS = {
+    faces: ['😀','😁','😂','🤣','😃','😄','😅','😆','😉','😊','😋','😎','😍','😘','🥰','😗','😙','😚','🙂','🤗','🤩','🤔','🤨','😐','😑','😶','🙄','😏','😣','😥','😮','🤐','😯','😪','😫','🥱','😴','😌','😛','😜','😝','🤤','😒','😓','😔','😕','🙃','🤑','😲','☹️','🙁','😖','😞','😟','😤','😢','😭','😦','😧','😨','😩','🤯','😬','😰','😱','🥵','🥶','😳','🤪','😵','🥴','😠','😡','🤬','😷','🤒','🤕','🤢','🤮','🤧','😇','🥳','🥺','🤠','🤡','🤥','🤫','🤭','🧐','🤓'],
+    gestures: ['👍','👎','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','👋','🤚','🖐️','✋','🖖','👏','🙌','👐','🤲','🤝','🙏','💪','🦾','🧠','👀','👁️','💋','🫂','💃','🕺','🙋','💁','🤷','🤦'],
+    hearts: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','🔥','✨','⭐','🌟','💫','💥','💯','🎉','🎊','🎈','🎁','🏆','🥇','👑','🛡️','💎','⚡','☀️','🌙','🌈','🍀','🌹'],
+    food: ['☕','🍵','🍺','🍻','🥂','🍷','🥃','🍸','🍹','🍾','🍕','🍔','🍟','🌭','🥪','🌮','🌯','🥙','🥗','🍝','🍜','🍲','🍛','🍣','🍱','🍤','🥟','🍦','🍩','🍪','🎂','🍰','🍫','🍬','🍭','🍎','🍉','🍓','🍒','🍌'],
+    music: ['🎵','🎶','🎤','🎧','🎼','🎹','🥁','🎷','🎺','🎸','🎻','🎬','🎮','🎯','🎲','⚽','🏀','🏈','⚾','🎾','🏐','🎱','🚗','✈️','🚀','⚓','🏖️','🏔️','🏠','📱','💻','📷','🔔','🔒','🔑','✅','❌','⚠️','❓','❗']
+  };
 
-// Stanje aplikacije
-let currentUser = null; // { name, color, status, isAdmin, isMod, isRegistered }
-let lastJoinPayload = null;
-let authMode = 'guest'; // 'guest' | 'login' | 'register'
-let selectedColor = ALLOWED_COLORS[0];
+  let state = {
+    mode: 'guest',
+    selectedColor: COLORS[0],
+    user: null,
+    activeRoom: 'main',
+    openPvts: [], // [peerName]
+    unreadPvts: {}, // { peerName: count }
+    onlineUsers: [],
+    blockedUsers: new Set(JSON.parse(localStorage.getItem('bc_blocked') || '[]')),
+    replyTo: null,
+    pinnedNotice: '',
+    lightTheme: localStorage.getItem('bc_theme') === 'light',
+    soundEnabled: localStorage.getItem('bc_sound') !== 'off',
+    isRecording: false,
+    recStartTime: 0,
+    recTimer: null,
+    recStream: null,
+    recAudioCtx: null,
+    recProcessor: null,
+    recChunks: []
+  };
 
-let activeRoom = 'main'; // 'main' ili ime korisnika za PVT
-let openPvts = new Map(); // lowerPeer -> { peerName, unread: 0, loaded: false }
-let onlineUsers = [];
-let blockedUsers = new Set(JSON.parse(localStorage.getItem('bc_blocked') || '[]'));
-
-let replyState = null; // { from, text }
-let currentPinnedNotice = '';
-let isLightTheme = localStorage.getItem('bc_theme') === 'light';
-
-// Glasovne poruke stanje
-let isRecording = false;
-let recStream = null;
-let recAudioCtx = null;
-let recProcessor = null;
-let recChunks = [];
-let recStartTime = 0;
-let recTimerInterval = null;
-
-// Pomoćne funkcije
-function $(id) {
-  return document.getElementById(id);
-}
-
-function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function formatTime(ts) {
-  const d = new Date(ts || Date.now());
-  return d.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
-}
-
-function extractNoticeText(val) {
-  if (!val) return '';
-  if (typeof val === 'string') {
-    const clean = val.trim();
-    return clean === '[object Object]' ? '' : clean;
-  }
-  if (typeof val === 'object' && typeof val.text === 'string') {
-    return val.text.trim();
-  }
-  return '';
-}
-
-function saveBlockedList() {
-  localStorage.setItem('bc_blocked', JSON.stringify(Array.from(blockedUsers)));
-}
-
-function applyTheme() {
-  if (isLightTheme) {
-    document.body.classList.add('light-theme');
-    const btn = $('btnThemeToggle');
-    if (btn) btn.textContent = '🌙';
-  } else {
-    document.body.classList.remove('light-theme');
-    const btn = $('btnThemeToggle');
-    if (btn) btn.textContent = '☀️';
-  }
-}
-
-// ==========================================
-// 1. INICIJALIZACIJA ULAZNOG EKRANA
-// ==========================================
-function renderColorGrid(containerId, activeCol, onSelect) {
-  const wrap = $(containerId);
-  if (!wrap) return;
-  wrap.innerHTML = '';
-  ALLOWED_COLORS.forEach(hex => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'color-swatch' + (hex.toLowerCase() === String(activeCol).toLowerCase() ? ' active' : '');
-    btn.style.backgroundColor = hex;
-    btn.title = hex;
-    btn.addEventListener('click', () => {
-      wrap.querySelectorAll('.color-swatch').forEach(el => el.classList.remove('active'));
-      btn.classList.add('active');
-      onSelect(hex);
-    });
-    wrap.appendChild(btn);
-  });
-}
-
-function updateAuthUI() {
-  document.querySelectorAll('.auth-tab').forEach(tab => {
-    tab.classList.toggle('active', tab.dataset.mode === authMode);
-  });
-
-  const nameInput = $('loginName');
-  const passGroup = $('loginPassGroup');
-  const passInput = $('loginPass');
-  const passLabel = $('loginPassLabel');
-  const colorGroup = $('loginColorGroup');
-  const nameVal = (nameInput ? nameInput.value.trim().toLowerCase() : '');
-
-  const isAdminTyped = nameVal === 'admin';
-
-  if (isAdminTyped) {
-    if (passGroup) passGroup.style.display = 'block';
-    if (passLabel) passLabel.textContent = 'Admin lozinka:';
-    if (passInput) passInput.placeholder = 'Unesi Admin lozinku...';
-    if (colorGroup) colorGroup.style.display = 'block';
-  } else if (authMode === 'guest') {
-    if (passGroup) passGroup.style.display = 'none';
-    if (colorGroup) colorGroup.style.display = 'block';
-  } else if (authMode === 'login') {
-    if (passGroup) passGroup.style.display = 'block';
-    if (passLabel) passLabel.textContent = 'Lozinka:';
-    if (passInput) passInput.placeholder = 'Unesi svoju lozinku...';
-    if (colorGroup) colorGroup.style.display = 'block';
-  } else if (authMode === 'register') {
-    if (passGroup) passGroup.style.display = 'block';
-    if (passLabel) passLabel.textContent = 'Nova lozinka (min. 4 znaka):';
-    if (passInput) passInput.placeholder = 'Odaberi lozinku za nadimak...';
-    if (colorGroup) colorGroup.style.display = 'block';
-  }
-}
-
-function showAuthError(msg) {
-  const errEl = $('loginError');
-  if (!errEl) return;
-  if (!msg) {
-    errEl.style.display = 'none';
-    errEl.textContent = '';
-  } else {
-    errEl.textContent = msg;
-    errEl.style.display = 'block';
-  }
-}
-
-function initLoginScreen() {
-  const savedName = localStorage.getItem('bc_name') || '';
-  const savedColor = localStorage.getItem('bc_color') || ALLOWED_COLORS[0];
-  if (ALLOWED_COLORS.includes(savedColor)) selectedColor = savedColor;
-
-  const nameInput = $('loginName');
-  if (nameInput && savedName) {
-    nameInput.value = savedName;
+  function $(id) {
+    return document.getElementById(id);
   }
 
-  renderColorGrid('loginColorGrid', selectedColor, (hex) => {
-    selectedColor = hex;
-  });
-
-  document.querySelectorAll('.auth-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      authMode = tab.dataset.mode || 'guest';
-      showAuthError('');
-      updateAuthUI();
-    });
-  });
-
-  if (nameInput) {
-    nameInput.addEventListener('input', () => {
-      showAuthError('');
-      updateAuthUI();
-    });
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
-  const form = $('loginForm');
-  if (form) {
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      showAuthError('');
-      const name = ($('loginName')?.value || '').trim();
-      const password = $('loginPass')?.value || '';
-      if (!name) {
-        showAuthError('Unesite nadimak prije ulaska u chat.');
-        return;
+  function formatTime(ts) {
+    const d = new Date(ts || Date.now());
+    return d.toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function extractNoticeText(val) {
+    if (!val) return '';
+    if (typeof val === 'string') {
+      const s = val.trim();
+      return s === '[object Object]' ? '' : s;
+    }
+    if (typeof val === 'object' && typeof val.text === 'string') {
+      return val.text.trim();
+    }
+    return '';
+  }
+
+  // Inicijalizacija tema i zvuka
+  if (state.lightTheme) document.body.classList.add('light-theme');
+
+  function playBeep() {
+    if (!state.soundEnabled) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      gain.gain.setValueAtTime(0.05, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.15);
+    } catch (e) {}
+  }
+
+  // Kreiranje kružića boja (sa jasnim bijelim obrubom i sjajem kad su odabrani)
+  function renderColorSwatches(containerId, activeColor, onSelect) {
+    const box = $(containerId);
+    if (!box) return;
+    box.innerHTML = '';
+    COLORS.forEach((col) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'color-swatch' + (col.toLowerCase() === String(activeColor).toLowerCase() ? ' active' : '');
+      btn.style.backgroundColor = col;
+      btn.style.width = '28px';
+      btn.style.height = '28px';
+      btn.style.borderRadius = '50%';
+      btn.style.padding = '0';
+      btn.style.cursor = 'pointer';
+      btn.style.transition = 'transform 0.15s ease, box-shadow 0.15s ease';
+      if (col.toLowerCase() === String(activeColor).toLowerCase()) {
+        btn.style.border = '3px solid #ffffff';
+        btn.style.boxShadow = '0 0 0 2px #0f172a, 0 0 12px ' + col;
+        btn.style.transform = 'scale(1.18)';
+      } else {
+        btn.style.border = '2px solid rgba(255,255,255,0.22)';
+        btn.style.boxShadow = 'none';
+        btn.style.transform = 'scale(1)';
       }
-      const effectiveMode = name.toLowerCase() === 'admin' ? 'login' : authMode;
-      const payload = {
-        mode: effectiveMode,
-        name,
-        password,
-        color: selectedColor,
-        status: localStorage.getItem('bc_status') || ''
-      };
-      lastJoinPayload = payload;
-      socket.emit('join', payload);
+      btn.title = col;
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        onSelect(col);
+        renderColorSwatches(containerId, col, onSelect);
+      });
+      box.appendChild(btn);
     });
   }
 
-  updateAuthUI();
-}
-
-// ==========================================
-// 2. PRIKVAČENA OBAVIJEST (ADMIN I MOD)
-// ==========================================
-function applyPinnedNotice(rawVal) {
-  const text = extractNoticeText(rawVal);
-  currentPinnedNotice = text;
-
-  const bar = $('pinnedNoticeBar');
-  const textEl = $('pinnedNoticeText');
-  if (!bar || !textEl) return;
-
-  if (!text) {
-    textEl.textContent = '';
-    bar.style.display = 'none';
-  } else {
-    textEl.textContent = text;
-    bar.style.display = 'flex';
-  }
-}
-
-function openPinModal() {
-  if (!currentUser || (!currentUser.isAdmin && !currentUser.isMod)) return;
-  const modal = $('pinModal');
-  const input = $('pinNoticeInput');
-  if (input) input.value = currentPinnedNotice || '';
-  if (modal) modal.style.display = 'flex';
-  if (input) setTimeout(() => input.focus(), 50);
-}
-
-function closePinModal() {
-  const modal = $('pinModal');
-  if (modal) modal.style.display = 'none';
-}
-
-function savePinnedNotice() {
-  if (!currentUser || (!currentUser.isAdmin && !currentUser.isMod)) return;
-  const input = $('pinNoticeInput');
-  const val = input ? input.value.trim() : '';
-  socket.emit('setPinnedNotice', val);
-  closePinModal();
-}
-
-function clearPinnedNotice() {
-  if (!currentUser || (!currentUser.isAdmin && !currentUser.isMod)) return;
-  socket.emit('setPinnedNotice', '');
-  closePinModal();
-}
-
-// ==========================================
-// 3. ULOGE, ZAGLAVLJE I KARTICE SOBA (MAIN + PVT)
-// ==========================================
-function updateRoleVisibility() {
-  const isAdmin = !!(currentUser && currentUser.isAdmin);
-  const isMod = !!(currentUser && currentUser.isMod);
-
-  document.querySelectorAll('.admin-only').forEach(el => {
-    el.style.display = isAdmin ? '' : 'none';
-  });
-  document.querySelectorAll('.mod-only').forEach(el => {
-    el.style.display = (isAdmin || isMod) ? '' : 'none';
-  });
-}
-
-function renderRoomTabs() {
-  const tabsWrap = $('roomTabs');
-  if (!tabsWrap) return;
-  tabsWrap.innerHTML = '';
-
-  // Glavna soba tab
-  const mainBtn = document.createElement('button');
-  mainBtn.type = 'button';
-  mainBtn.className = 'room-tab' + (activeRoom === 'main' ? ' active' : '');
-  mainBtn.textContent = 'Glavna soba';
-  mainBtn.addEventListener('click', () => switchRoom('main'));
-  tabsWrap.appendChild(mainBtn);
-
-  // PVT tabovi
-  openPvts.forEach((info, lowerPeer) => {
-    const wrap = document.createElement('div');
-    wrap.className = 'room-tab pvt-tab' + (activeRoom.toLowerCase() === lowerPeer ? ' active' : '') + (info.unread > 0 ? ' has-unread' : '');
-
-    const label = document.createElement('span');
-    label.textContent = info.peerName + (info.unread > 0 ? ` (${info.unread})` : '');
-    label.addEventListener('click', () => switchRoom(info.peerName));
-
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'tab-close';
-    closeBtn.textContent = '×';
-    closeBtn.title = 'Zatvori privatni razgovor';
-    closeBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      closePvtRoom(info.peerName);
-    });
-
-    wrap.appendChild(label);
-    wrap.appendChild(closeBtn);
-    tabsWrap.appendChild(wrap);
-  });
-}
-
-function ensurePvtContainer(peerName) {
-  const lower = peerName.toLowerCase();
-  const safeId = 'room-pvt-' + lower.replace(/[^a-z0-9]/g, '_');
-  let box = $(safeId);
-  if (!box) {
-    box = document.createElement('div');
-    box.id = safeId;
-    box.className = 'messages-area pvt-area';
-    box.style.display = 'none';
-    const container = $('messagesContainer');
-    if (container) container.appendChild(box);
-  }
-  return box;
-}
-
-function openPvtRoom(peerName, switchToIt = true) {
-  if (!peerName || !currentUser) return;
-  if (peerName.toLowerCase() === currentUser.name.toLowerCase()) return;
-  const lower = peerName.toLowerCase();
-
-  if (!openPvts.has(lower)) {
-    openPvts.set(lower, { peerName, unread: 0, loaded: false });
-    ensurePvtContainer(peerName);
-    socket.emit('getPvtHistory', peerName);
-  }
-
-  if (switchToIt) {
-    switchRoom(peerName);
-  } else {
-    renderRoomTabs();
-  }
-}
-
-function closePvtRoom(peerName) {
-  const lower = peerName.toLowerCase();
-  openPvts.delete(lower);
-  const safeId = 'room-pvt-' + lower.replace(/[^a-z0-9]/g, '_');
-  const box = $(safeId);
-  if (box) box.remove();
-
-  if (activeRoom.toLowerCase() === lower) {
-    switchRoom('main');
-  } else {
-    renderRoomTabs();
-  }
-}
-
-function switchRoom(roomName) {
-  activeRoom = roomName;
-  cancelReply();
-
-  const mainBox = $('room-main');
-  if (mainBox) mainBox.style.display = (roomName === 'main') ? 'flex' : 'none';
-
-  // Prikvačena obavijest prikazuje se samo u Glavnoj sobi
-  const pinBar = $('pinnedNoticeBar');
-  if (pinBar) {
-    pinBar.style.display = (roomName === 'main' && currentPinnedNotice) ? 'flex' : 'none';
-  }
-
-  document.querySelectorAll('.pvt-area').forEach(el => {
-    el.style.display = 'none';
-  });
-
-  if (roomName !== 'main') {
-    const lower = roomName.toLowerCase();
-    const info = openPvts.get(lower);
-    if (info) {
-      info.unread = 0;
-      const box = ensurePvtContainer(info.peerName);
-      box.style.display = 'flex';
-      box.scrollTop = box.scrollHeight;
-    }
-  } else if (mainBox) {
-    mainBox.scrollTop = mainBox.scrollHeight;
-  }
-
-  const input = $('msgInput');
-  if (input) {
-    input.placeholder = roomName === 'main'
-      ? 'Napiši poruku, @ime ili zalijepi link...'
-      : `Privatna poruka za ${roomName}...`;
-  }
-
-  renderRoomTabs();
-}
-
-// ==========================================
-// 4. ODGOVOR NA PORUKU (REPLY)
-// ==========================================
-function setReply(from, rawSnippet) {
-  const snippet = String(rawSnippet || '').trim().slice(0, 120);
-  replyState = { from, text: snippet };
-
-  const bar = $('replyBar');
-  const barText = $('replyBarText');
-  if (bar && barText) {
-    barText.textContent = `↩️ Odgovaraš prema ${from}${snippet ? ': „' + snippet + '”' : ''}`;
-    bar.style.display = 'flex';
-  }
-
-  const input = $('msgInput');
-  if (input) {
-    input.placeholder = `Odgovor prema ${from}: napiši poruku...`;
-    input.focus();
-  }
-}
-
-function cancelReply() {
-  replyState = null;
-  const bar = $('replyBar');
-  if (bar) bar.style.display = 'none';
-
-  const input = $('msgInput');
-  if (input) {
-    input.placeholder = activeRoom === 'main'
-      ? 'Napiši poruku, @ime ili zalijepi link...'
-      : `Privatna poruka za ${activeRoom}...`;
-  }
-}
-
-// ==========================================
-// 5. FORMATIRANJE TEKSTA, LINKOVA I YOUTUBE-A
-// ==========================================
-function extractYouTubeId(url) {
-  const m = url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  return m ? m[1] : null;
-}
-
-function formatMessageContent(rawText) {
-  let escaped = escapeHtml(rawText);
-  const ytIds = [];
-
-  // Pretvori URL-ove u klikabilne linkove i izdvoji YouTube ID
-  escaped = escaped.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
-    const ytId = extractYouTubeId(url);
-    if (ytId && !ytIds.includes(ytId)) ytIds.push(ytId);
-    return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="chat-link">${url}</a>`;
-  });
-
-  // Istakni @spominjanja
-  if (currentUser) {
-    const myTag = '@' + currentUser.name.toLowerCase();
-    escaped = escaped.replace(/(^|\s)(@[a-zA-Z0-9čćžšđČĆŽŠĐ_.-]+)/g, (full, space, tag) => {
-      const isMe = tag.toLowerCase() === myTag;
-      return `${space}<span class="mention-tag${isMe ? ' mention-me' : ''}">${tag}</span>`;
-    });
-  }
-
-  let ytHtml = '';
-  ytIds.forEach(id => {
-    ytHtml += `
-      <div class="yt-embed-wrap">
-        <iframe src="https://www.youtube.com/embed/${id}" loading="lazy" allowfullscreen></iframe>
-      </div>`;
-  });
-
-  return `<span class="msg-text-body">${escaped}</span>${ytHtml}`;
-}
-
-// ==========================================
-// 6. ISCRTAVANJE PORUKA (MAIN I PVT)
-// ==========================================
-function createMessageElement(msg, targetRoom) {
-  if (msg.type === 'system') {
-    const div = document.createElement('div');
-    div.className = 'sys-msg';
-    div.id = msg.id || '';
-    div.textContent = msg.text;
-    return div;
-  }
-
-  // Provjeri je li pošiljatelj blokiran
-  if (msg.from && blockedUsers.has(msg.from.toLowerCase()) && (!currentUser || msg.from.toLowerCase() !== currentUser.name.toLowerCase())) {
-    return null;
-  }
-
-  const isOwn = currentUser && msg.from && msg.from.toLowerCase() === currentUser.name.toLowerCase();
-  const row = document.createElement('div');
-  row.className = 'msg-row' + (isOwn ? ' own-msg' : '');
-  if (msg.id) row.dataset.msgId = msg.id;
-
-  const badge = msg.isAdmin ? '👑 ' : msg.isMod ? '🛡️ ' : '';
-  const senderColor = msg.color || '#38bdf8';
-
-  // Citat odgovora (Reply)
-  let quoteHtml = '';
-  if (msg.replyTo && msg.replyTo.from) {
-    const qText = msg.replyTo.text ? `: ${escapeHtml(msg.replyTo.text)}` : '';
-    quoteHtml = `<div class="reply-quote">↩️ <strong>${escapeHtml(msg.replyTo.from)}</strong>${qText}</div>`;
-  }
-
-  // Sadržaj poruke
-  let bodyHtml = '';
-  let replySnippet = '';
-
-  if (msg.type === 'image') {
-    replySnippet = '📷 Slika';
-    bodyHtml = `
-      <div class="msg-img-wrap">
-        <img src="${msg.image}" alt="Slika" class="chat-img" loading="lazy" onclick="openLightbox('${msg.image}')">
-      </div>`;
-  } else if (msg.type === 'voice') {
-    replySnippet = `🎤 Glasovna poruka (${msg.duration || 1}s)`;
-    bodyHtml = `
-      <div class="msg-voice-wrap">
-        <audio controls preload="metadata" src="${msg.audio}" class="chat-audio"></audio>
-        <span class="voice-dur">${msg.duration || 1}s</span>
-      </div>`;
-  } else {
-    replySnippet = msg.text || '';
-    bodyHtml = formatMessageContent(msg.text || '');
-    if (msg.edited) {
-      bodyHtml += ` <span class="edited-tag">(uređeno)</span>`;
+  function updateLoginPassVisibility() {
+    const nickEl = $('inpNick') || $('loginName');
+    const passWrap = $('passWrap') || $('loginPassGroup');
+    const passLabel = $('passLabel');
+    if (!nickEl || !passWrap) return;
+    const isAdminNick = nickEl.value.trim().toLowerCase() === 'admin';
+    if (isAdminNick || state.mode === 'login' || state.mode === 'register') {
+      passWrap.style.display = 'block';
+      if (passLabel) {
+        passLabel.textContent = isAdminNick
+          ? 'Admin lozinka:'
+          : state.mode === 'register'
+          ? 'Odaberi lozinku (min. 4 znaka):'
+          : 'Lozinka:';
+      }
+    } else {
+      passWrap.style.display = 'none';
     }
   }
 
-  // Gumbi akcija uz poruku
-  let actionsHtml = `<button type="button" class="msg-act-btn btn-reply" title="Odgovori na poruku">↩️</button>`;
+  function initLoginScreen() {
+    renderColorSwatches('loginColors', state.selectedColor, (c) => {
+      state.selectedColor = c;
+    });
 
-  if (isOwn && msg.type === 'text' && (Date.now() - (msg.time || 0) < 60000)) {
-    actionsHtml += `<button type="button" class="msg-act-btn btn-edit" title="Uredi poruku (unutar 60s)">✏️</button>`;
+    const tabBtns = document.querySelectorAll('.auth-tab');
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.mode = btn.getAttribute('data-mode') || 'guest';
+        const err = $('authError') || $('loginError');
+        if (err) err.textContent = '';
+        updateLoginPassVisibility();
+      });
+    });
+
+    const nickEl = $('inpNick') || $('loginName');
+    const passEl = $('inpPass') || $('loginPass');
+    const enterBtn = $('btnEnter') || $('btnJoin');
+
+    if (nickEl) {
+      nickEl.addEventListener('input', updateLoginPassVisibility);
+      nickEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          triggerJoin();
+        }
+      });
+    }
+    if (passEl) {
+      passEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          triggerJoin();
+        }
+      });
+    }
+    if (enterBtn) {
+      enterBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        triggerJoin();
+      });
+    }
+
+    updateLoginPassVisibility();
   }
 
-  const canDelete = currentUser && (
-    currentUser.isAdmin ||
-    (currentUser.isMod && !msg.isAdmin && !msg.isMod)
-  );
-  if (canDelete && targetRoom === 'main') {
-    actionsHtml += `<button type="button" class="msg-act-btn btn-del" title="Obriši poruku">🗑️</button>`;
+  function triggerJoin() {
+    const nickEl = $('inpNick') || $('loginName');
+    const passEl = $('inpPass') || $('loginPass');
+    const errEl = $('authError') || $('loginError');
+    const name = nickEl ? nickEl.value.trim() : '';
+    const password = passEl ? passEl.value : '';
+
+    if (!name || name.length < 2) {
+      if (errEl) {
+        errEl.style.display = 'block';
+        errEl.textContent = 'Unesite nadimak (najmanje 2 znaka).';
+      }
+      return;
+    }
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.style.display = 'none';
+    }
+
+    const modeToSend = name.toLowerCase() === 'admin' ? 'login' : state.mode;
+    socket.emit('join', {
+      mode: modeToSend,
+      name,
+      password,
+      color: state.selectedColor,
+      status: localStorage.getItem('bc_status') || ''
+    });
   }
 
-  row.innerHTML = `
-    <div class="msg-bubble">
-      ${quoteHtml}
+  // Prikaz prikvačene obavijesti (potpuno skrivena dok nije zadana)
+  function applyPinnedNotice(raw) {
+    const text = extractNoticeText(raw);
+    state.pinnedNotice = text;
+    const bar = $('pinnedNoticeBar');
+    const txtEl = $('pinnedNoticeText');
+    if (!bar) return;
+    if (!text) {
+      bar.style.display = 'none';
+      if (txtEl) txtEl.textContent = '';
+    } else {
+      bar.style.display = 'flex';
+      if (txtEl) txtEl.textContent = text;
+    }
+  }
+
+  function applyRolePermissions() {
+    const isAdmin = !!(state.user && state.user.isAdmin);
+    const isMod = !!(state.user && state.user.isMod);
+    document.querySelectorAll('.admin-only').forEach((el) => {
+      el.style.display = isAdmin ? '' : 'none';
+    });
+    document.querySelectorAll('.mod-only').forEach((el) => {
+      el.style.display = isAdmin || isMod ? '' : 'none';
+    });
+  }
+
+  // Parsiranje linkova i YouTube videa
+  function formatMessageBody(text) {
+    let escaped = escapeHtml(text);
+
+    // Isticanje @spominjanja
+    if (state.user) {
+      const myRegex = new RegExp('(@' + state.user.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+      escaped = escaped.replace(myRegex, '<span class="mention-me">$1</span>');
+    }
+
+    const urlRegex = /(https?:\/\/[^\s<]+)/g;
+    let ytId = null;
+
+    escaped = escaped.replace(urlRegex, (url) => {
+      const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/);
+      if (ytMatch && !ytId) ytId = ytMatch[1];
+      return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="chat-link">${url}</a>`;
+    });
+
+    let extra = '';
+    if (ytId) {
+      extra = `<div class="yt-card">
+        <button type="button" class="btn-yt-play" data-yt="${ytId}">▶️ Pokreni YouTube mini-player</button>
+      </div>`;
+    }
+
+    return `<div class="msg-text">${escaped}</div>${extra}`;
+  }
+
+  function buildReplyQuoteHtml(replyTo) {
+    if (!replyTo || !replyTo.from) return '';
+    return `<div class="reply-quote">↩️ <strong>${escapeHtml(replyTo.from)}:</strong> ${escapeHtml(replyTo.text || '')}</div>`;
+  }
+
+  function renderMessageElement(msg, targetRoom) {
+    if (msg.type === 'system') {
+      const div = document.createElement('div');
+      div.className = 'sys-msg';
+      div.textContent = msg.text;
+      return div;
+    }
+
+    if (msg.from && state.blockedUsers.has(msg.from.toLowerCase())) {
+      return null;
+    }
+
+    const isOwn = state.user && msg.from && msg.from.toLowerCase() === state.user.name.toLowerCase();
+    const isAdmin = !!(state.user && state.user.isAdmin);
+    const isMod = !!(state.user && state.user.isMod);
+
+    const row = document.createElement('div');
+    row.className = 'msg-row' + (isOwn ? ' own-msg' : '');
+    row.setAttribute('data-msg-id', msg.id);
+
+    const badge = msg.isAdmin ? '👑 ' : msg.isMod ? '🛡️ ' : '';
+    const replyHtml = buildReplyQuoteHtml(msg.replyTo);
+
+    let bodyHtml = '';
+    if (msg.type === 'text') {
+      bodyHtml = formatMessageBody(msg.text) + (msg.edited ? ' <span class="edited-tag">(uređeno)</span>' : '');
+    } else if (msg.type === 'image') {
+      bodyHtml = `<div class="msg-img-wrap"><img src="${msg.image}" class="chat-img" alt="Slika" loading="lazy" /></div>`;
+    } else if (msg.type === 'voice') {
+      bodyHtml = `<div class="voice-box">🎤 <audio controls preload="metadata" src="${msg.audio}"></audio> <span class="voice-dur">${msg.duration || 1}s</span></div>`;
+    }
+
+    // Gumbi uz poruku
+    let actionsHtml = `<button type="button" class="msg-act-btn btn-reply" title="Odgovori">↩️</button>`;
+    if (isOwn && msg.type === 'text' && Date.now() - msg.time < 60000) {
+      actionsHtml += `<button type="button" class="msg-act-btn btn-edit" title="Uredi poruku">✏️</button>`;
+    }
+    const canDelete =
+      targetRoom === 'main' &&
+      (isAdmin || (isMod && !msg.isAdmin && !msg.isMod));
+    if (canDelete) {
+      actionsHtml += `<button type="button" class="msg-act-btn btn-del-msg" title="Obriši poruku">🗑️</button>`;
+    }
+
+    row.innerHTML = `
       <div class="msg-header">
-        <span class="msg-sender" style="color:${escapeHtml(senderColor)}">${badge}${escapeHtml(msg.from)}</span>
+        <span class="msg-author" style="color:${escapeHtml(msg.color || '#38bdf8')}">${badge}${escapeHtml(msg.from)}</span>
         <span class="msg-time">${formatTime(msg.time)}</span>
         <span class="msg-actions">${actionsHtml}</span>
       </div>
-      <div class="msg-content">${bodyHtml}</div>
-    </div>
-  `;
+      ${replyHtml}
+      <div class="msg-body">${bodyHtml}</div>
+    `;
 
-  // Klik na ime pošiljatelja otvara PVT
-  const senderEl = row.querySelector('.msg-sender');
-  if (senderEl && !isOwn) {
-    senderEl.style.cursor = 'pointer';
-    senderEl.title = `Otvori privatni razgovor s ${msg.from}`;
-    senderEl.addEventListener('click', () => openPvtRoom(msg.from, true));
-  }
-
-  // Gumb Reply
-  const replyBtn = row.querySelector('.btn-reply');
-  if (replyBtn) {
-    replyBtn.addEventListener('click', () => setReply(msg.from, replySnippet));
-  }
-
-  // Gumb Edit
-  const editBtn = row.querySelector('.btn-edit');
-  if (editBtn) {
-    editBtn.addEventListener('click', () => {
-      const updated = prompt('Uredi svoju poruku:', msg.text || '');
-      if (updated !== null && updated.trim() && updated.trim() !== msg.text) {
-        socket.emit('editMsg', {
-          id: msg.id,
-          newText: updated.trim(),
-          target: targetRoom
-        });
-      }
-    });
-  }
-
-  // Gumb Delete (Admin / Moderator)
-  const delBtn = row.querySelector('.btn-del');
-  if (delBtn) {
-    delBtn.addEventListener('click', () => {
-      socket.emit('deleteMsg', { id: msg.id, target: targetRoom });
-    });
-  }
-
-  return row;
-}
-
-function appendMessage(container, msg, targetRoom) {
-  if (!container) return;
-  const wasAtBottom = (container.scrollHeight - container.scrollTop - container.clientHeight) < 90;
-  const el = createMessageElement(msg, targetRoom);
-  if (!el) return;
-  container.appendChild(el);
-  if (wasAtBottom || (currentUser && msg.from === currentUser.name)) {
-    container.scrollTop = container.scrollHeight;
-  }
-}
-
-function openLightbox(src) {
-  const lb = $('imageLightbox');
-  const img = $('lightboxImg');
-  if (lb && img) {
-    img.src = src;
-    lb.style.display = 'flex';
-  }
-}
-
-// ==========================================
-// 7. POPIS ONLINE KORISNIKA (DESNI STUPAC)
-// ==========================================
-function toggleBlockUser(name) {
-  const lower = name.toLowerCase();
-  if (blockedUsers.has(lower)) {
-    blockedUsers.delete(lower);
-  } else {
-    blockedUsers.add(lower);
-  }
-  saveBlockedList();
-  renderUserList();
-}
-
-function renderUserList() {
-  const listEl = $('userList');
-  const countEl = $('onlineCount');
-  if (!listEl) return;
-
-  if (countEl) countEl.textContent = String(onlineUsers.length);
-  listEl.innerHTML = '';
-
-  onlineUsers.forEach(u => {
-    const isMe = currentUser && u.name.toLowerCase() === currentUser.name.toLowerCase();
-    const isBlocked = blockedUsers.has(u.name.toLowerCase());
-    const badge = u.isAdmin ? '👑 ' : u.isMod ? '🛡️ ' : '';
-
-    const item = document.createElement('div');
-    item.className = 'user-item' + (isMe ? ' is-me' : '');
-
-    const topRow = document.createElement('div');
-    topRow.className = 'user-top-row';
-
-    const nameBtn = document.createElement('span');
-    nameBtn.className = 'user-name';
-    nameBtn.style.color = u.color || '#38bdf8';
-    nameBtn.textContent = badge + u.name + (u.isMuted ? ' 🔇' : '');
-    if (!isMe) {
-      nameBtn.style.cursor = 'pointer';
-      nameBtn.title = `Privatna poruka za ${u.name}`;
-      nameBtn.addEventListener('click', () => openPvtRoom(u.name, true));
+    // Odgovor na poruku
+    const replyBtn = row.querySelector('.btn-reply');
+    if (replyBtn) {
+      replyBtn.addEventListener('click', () => {
+        const preview =
+          msg.type === 'image'
+            ? '📷 Slika'
+            : msg.type === 'voice'
+            ? '🎤 Glasovna poruka'
+            : msg.text;
+        setReply({ from: msg.from, text: preview });
+      });
     }
 
-    topRow.appendChild(nameBtn);
+    // Uređivanje vlastite poruke
+    const editBtn = row.querySelector('.btn-edit');
+    if (editBtn) {
+      editBtn.addEventListener('click', () => {
+        const updated = prompt('Uredi svoju poruku:', msg.text);
+        if (updated !== null && updated.trim() && updated.trim() !== msg.text) {
+          socket.emit('editMsg', {
+            id: msg.id,
+            newText: updated.trim(),
+            target: targetRoom
+          });
+        }
+      });
+    }
 
-    // Gumbi pokraj korisnika (ako nije sam sebi)
-    if (!isMe && currentUser) {
-      const btns = document.createElement('div');
-      btns.className = 'user-controls';
+    // Brisanje poruke
+    const delBtn = row.querySelector('.btn-del-msg');
+    if (delBtn) {
+      delBtn.addEventListener('click', () => {
+        socket.emit('deleteMsg', { id: msg.id, target: targetRoom });
+      });
+    }
 
-      // Privatni razgovor gumb
-      const pvtBtn = document.createElement('button');
-      pvtBtn.type = 'button';
-      pvtBtn.className = 'u-btn';
-      pvtBtn.textContent = '💬';
-      pvtBtn.title = 'Privatna poruka (PVT)';
-      pvtBtn.addEventListener('click', () => openPvtRoom(u.name, true));
-      btns.appendChild(pvtBtn);
+    // Otvaranje slike u punoj veličini
+    const imgEl = row.querySelector('.chat-img');
+    if (imgEl) {
+      imgEl.addEventListener('click', () => openLightbox(msg.image));
+    }
 
-      // Blokiraj / Odblokiraj za sebe
-      const blkBtn = document.createElement('button');
-      blkBtn.type = 'button';
-      blkBtn.className = 'u-btn' + (isBlocked ? ' active-block' : '');
-      blkBtn.textContent = isBlocked ? '✅' : '🚫';
-      blkBtn.title = isBlocked ? 'Odblokiraj korisnika' : 'Blokiraj poruke ovog korisnika';
-      blkBtn.addEventListener('click', () => toggleBlockUser(u.name));
-      btns.appendChild(blkBtn);
+    // YouTube mini-player
+    const ytBtn = row.querySelector('.btn-yt-play');
+    if (ytBtn) {
+      ytBtn.addEventListener('click', () => {
+        openYoutubePlayer(ytBtn.getAttribute('data-yt'));
+      });
+    }
 
-      // Moderatorske i Admin kontrole (nitko ne može dirati Admina, Moderator ne može dirati drugog Moderatora)
-      const canModerateTarget = !u.isAdmin && (currentUser.isAdmin || (currentUser.isMod && !u.isMod));
-      if (canModerateTarget) {
-        const muteBtn = document.createElement('button');
-        muteBtn.type = 'button';
-        muteBtn.className = 'u-btn mod-btn';
-        muteBtn.textContent = u.isMuted ? 'Unmute' : 'Mute';
-        muteBtn.title = 'Utišaj / Ukloni utišanje';
-        muteBtn.addEventListener('click', () => socket.emit('modAction', { action: 'mute', targetName: u.name }));
-        btns.appendChild(muteBtn);
+    return row;
+  }
 
-        const kickBtn = document.createElement('button');
-        kickBtn.type = 'button';
-        kickBtn.className = 'u-btn mod-btn';
-        kickBtn.textContent = 'Kick';
-        kickBtn.title = 'Izbaci iz sobe';
-        kickBtn.addEventListener('click', () => socket.emit('modAction', { action: 'kick', targetName: u.name }));
-        btns.appendChild(kickBtn);
+  function getRoomContainer(room) {
+    if (room === 'main') return $('messages-main') || $('chatMessages');
+    const safeId = 'messages-pvt-' + room.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    let el = $(safeId);
+    if (!el) {
+      const wrap = $('messagesContainer') || $('chatArea');
+      if (!wrap) return null;
+      el = document.createElement('div');
+      el.id = safeId;
+      el.className = 'messages-list';
+      el.style.display = 'none';
+      wrap.appendChild(el);
+    }
+    return el;
+  }
+
+  function appendMessage(room, msg) {
+    const box = getRoomContainer(room);
+    if (!box) return;
+    const el = renderMessageElement(msg, room);
+    if (!el) return;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+    box.appendChild(el);
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+
+  // Odgovaranje na poruku (traka + placeholder u polju za unos)
+  function setReply(replyObj) {
+    state.replyTo = replyObj;
+    const bar = $('replyBar');
+    const txt = $('replyText');
+    const inp = $('msgInput');
+    if (bar && txt) {
+      bar.style.display = 'flex';
+      txt.textContent = `↩️ Odgovaraš prema ${replyObj.from}: „${replyObj.text}”`;
+    }
+    if (inp) {
+      inp.placeholder = `Odgovor prema ${replyObj.from}: napiši poruku...`;
+      inp.focus();
+    }
+  }
+
+  function cancelReply() {
+    state.replyTo = null;
+    const bar = $('replyBar');
+    const inp = $('msgInput');
+    if (bar) bar.style.display = 'none';
+    if (inp) inp.placeholder = 'Napiši poruku, @ime ili zalijepi link...';
+  }
+
+  // Kartice soba (Glavna soba + PVT-ovi)
+  function renderRoomTabs() {
+    const tabs = $('roomTabs');
+    if (!tabs) return;
+    tabs.innerHTML = '';
+
+    const mainBtn = document.createElement('button');
+    mainBtn.type = 'button';
+    mainBtn.className = 'room-tab' + (state.activeRoom === 'main' ? ' active' : '');
+    mainBtn.textContent = '💬 Glavna soba';
+    mainBtn.addEventListener('click', () => switchRoom('main'));
+    tabs.appendChild(mainBtn);
+
+    state.openPvts.forEach((peer) => {
+      const unread = state.unreadPvts[peer] || 0;
+      const wrap = document.createElement('div');
+      wrap.className = 'room-tab pvt-tab' + (state.activeRoom === peer ? ' active' : '');
+
+      const label = document.createElement('span');
+      label.textContent = `🔒 ${peer}` + (unread > 0 ? ` (${unread})` : '');
+      label.addEventListener('click', () => switchRoom(peer));
+
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'pvt-close';
+      close.textContent = '✕';
+      close.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closePvt(peer);
+      });
+
+      wrap.appendChild(label);
+      wrap.appendChild(close);
+      tabs.appendChild(wrap);
+    });
+  }
+
+  function switchRoom(room) {
+    state.activeRoom = room;
+    if (room !== 'main') {
+      state.unreadPvts[room] = 0;
+    }
+
+    document.querySelectorAll('.messages-list').forEach((el) => {
+      el.style.display = 'none';
+    });
+    const activeEl = getRoomContainer(room);
+    if (activeEl) {
+      activeEl.style.display = 'flex';
+      activeEl.scrollTop = activeEl.scrollHeight;
+    }
+
+    const pinBar = $('pinnedNoticeBar');
+    if (pinBar) {
+      pinBar.style.display = room === 'main' && state.pinnedNotice ? 'flex' : 'none';
+    }
+
+    cancelReply();
+    renderRoomTabs();
+  }
+
+  function openPvt(peer) {
+    if (!peer || !state.user || peer.toLowerCase() === state.user.name.toLowerCase()) return;
+    if (!state.openPvts.includes(peer)) {
+      state.openPvts.push(peer);
+      socket.emit('getPvtHistory', peer);
+    }
+    switchRoom(peer);
+    const sidebar = $('usersSidebar');
+    if (sidebar) sidebar.classList.remove('open');
+  }
+
+  function closePvt(peer) {
+    state.openPvts = state.openPvts.filter((p) => p !== peer);
+    delete state.unreadPvts[peer];
+    if (state.activeRoom === peer) switchRoom('main');
+    else renderRoomTabs();
+  }
+
+  // Popis online korisnika (Admin uvijek prvi, zatim Moderatori, pa ostali)
+  function renderOnlineUsers() {
+    const listEl = $('usersList');
+    const countEl = $('onlineCount');
+    if (countEl) countEl.textContent = state.onlineUsers.length;
+    if (!listEl) return;
+
+    listEl.innerHTML = '';
+    const me = state.user;
+    const amAdmin = !!(me && me.isAdmin);
+    const amMod = !!(me && me.isMod);
+
+    state.onlineUsers.forEach((u) => {
+      const isMe = me && u.name.toLowerCase() === me.name.toLowerCase();
+      const isBlocked = state.blockedUsers.has(u.name.toLowerCase());
+
+      const item = document.createElement('div');
+      item.className = 'user-item';
+
+      const badge = u.isAdmin ? '👑 ' : u.isMod ? '🛡️ ' : '';
+      const muteTag = u.isMuted ? ' 🔇' : '';
+      const statusHtml = u.status ? `<div class="user-status">${escapeHtml(u.status)}</div>` : '';
+
+      let controlsHtml = '';
+      if (!isMe) {
+        controlsHtml += `<button type="button" class="u-btn btn-pvt" title="Privatna poruka">💬</button>`;
+        controlsHtml += `<button type="button" class="u-btn btn-block" title="${isBlocked ? 'Odblokiraj' : 'Blokiraj za sebe'}">${isBlocked ? '✅' : '🚫'}</button>`;
+
+        // Moderatorske i Admin kontrole (Moderator nikad ne vidi kontrole za Admina niti druge Moderatore)
+        const canModerateTarget = !u.isAdmin && (amAdmin || (amMod && !u.isMod));
+        if (canModerateTarget) {
+          controlsHtml += `<button type="button" class="u-btn btn-mute" title="Utišaj / Ukloni mute">${u.isMuted ? '🔊' : '🔇'}</button>`;
+          controlsHtml += `<button type="button" class="u-btn btn-kick" title="Izbaci (Kick)">👢</button>`;
+        }
+        if (amAdmin && !u.isAdmin) {
+          controlsHtml += `<button type="button" class="u-btn btn-ban" title="Trajni Ban">⛔</button>`;
+          controlsHtml += `<button type="button" class="u-btn btn-mod" title="${u.isMod ? 'Ukloni Moderatora' : 'Imenuj Moderatorom'}">${u.isMod ? '-Mod' : '+Mod'}</button>`;
+        }
       }
 
-      // Isključivo Admin kontrole (Ban + Imenuj/Skini Moderatora)
-      if (currentUser.isAdmin && !u.isAdmin) {
-        const modToggleBtn = document.createElement('button');
-        modToggleBtn.type = 'button';
-        modToggleBtn.className = 'u-btn admin-mod-btn' + (u.isMod ? ' is-mod' : '');
-        modToggleBtn.textContent = u.isMod ? '-Mod' : '+Mod';
-        modToggleBtn.title = u.isMod ? 'Ukloni status Moderatora' : 'Imenuj Moderatorom (🛡️)';
-        modToggleBtn.addEventListener('click', () => socket.emit('modAction', { action: 'toggleMod', targetName: u.name }));
-        btns.appendChild(modToggleBtn);
+      item.innerHTML = `
+        <div class="user-info">
+          <div class="user-name" style="color:${escapeHtml(u.color)}">${badge}${escapeHtml(u.name)}${muteTag}</div>
+          ${statusHtml}
+        </div>
+        <div class="user-controls">${controlsHtml}</div>
+      `;
 
-        const banBtn = document.createElement('button');
-        banBtn.type = 'button';
-        banBtn.className = 'u-btn ban-btn';
-        banBtn.textContent = 'Ban';
-        banBtn.title = 'Trajno blokiraj (Ban)';
-        banBtn.addEventListener('click', () => {
+      const infoBox = item.querySelector('.user-info');
+      if (infoBox && !isMe) {
+        infoBox.style.cursor = 'pointer';
+        infoBox.addEventListener('click', () => openPvt(u.name));
+      }
+
+      const btnPvt = item.querySelector('.btn-pvt');
+      if (btnPvt) btnPvt.addEventListener('click', () => openPvt(u.name));
+
+      const btnBlock = item.querySelector('.btn-block');
+      if (btnBlock) {
+        btnBlock.addEventListener('click', () => {
+          const lower = u.name.toLowerCase();
+          if (state.blockedUsers.has(lower)) state.blockedUsers.delete(lower);
+          else state.blockedUsers.add(lower);
+          localStorage.setItem('bc_blocked', JSON.stringify(Array.from(state.blockedUsers)));
+          renderOnlineUsers();
+        });
+      }
+
+      const btnMute = item.querySelector('.btn-mute');
+      if (btnMute) btnMute.addEventListener('click', () => socket.emit('modAction', { action: 'mute', targetName: u.name }));
+
+      const btnKick = item.querySelector('.btn-kick');
+      if (btnKick) btnKick.addEventListener('click', () => socket.emit('modAction', { action: 'kick', targetName: u.name }));
+
+      const btnBan = item.querySelector('.btn-ban');
+      if (btnBan) {
+        btnBan.addEventListener('click', () => {
           if (confirm(`Trajno blokirati (Ban) korisnika ${u.name}?`)) {
             socket.emit('modAction', { action: 'ban', targetName: u.name });
           }
         });
-        btns.appendChild(banBtn);
       }
 
-      topRow.appendChild(btns);
-    }
+      const btnMod = item.querySelector('.btn-mod');
+      if (btnMod) {
+        btnMod.addEventListener('click', () => {
+          socket.emit('modAction', { action: 'toggleMod', targetName: u.name });
+        });
+      }
 
-    item.appendChild(topRow);
-
-    // Status poruka ispod nadimka
-    if (u.status) {
-      const stEl = document.createElement('div');
-      stEl.className = 'user-status-line';
-      stEl.textContent = u.status;
-      item.appendChild(stEl);
-    }
-
-    listEl.appendChild(item);
-  });
-}
-
-// ==========================================
-// 8. SLANJE PORUKA, SLIKA I GLASOVNIH PORUKA
-// ==========================================
-function sendCurrentMessage() {
-  const input = $('msgInput');
-  if (!input || !currentUser) return;
-  const text = input.value.trim();
-  if (!text) return;
-
-  const payload = {
-    text,
-    replyTo: replyState
-  };
-
-  if (activeRoom === 'main') {
-    socket.emit('pubMsg', payload);
-  } else {
-    socket.emit('pvtMsg', { to: activeRoom, ...payload });
+      listEl.appendChild(item);
+    });
   }
 
-  input.value = '';
-  cancelReply();
-}
+  // Slanje tekstualne poruke
+  function sendCurrentMessage() {
+    const inp = $('msgInput');
+    if (!inp) return;
+    const text = inp.value.trim();
+    if (!text) return;
 
-function handleImageUpload(file) {
-  if (!file || !currentUser) return;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    const img = new Image();
-    img.onload = () => {
-      // Smanji prevelike slike s mobitela radi brzine
-      const maxDim = 1280;
-      let w = img.width;
-      let h = img.height;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) {
-          h = Math.round((h * maxDim) / w);
-          w = maxDim;
-        } else {
-          w = Math.round((w * maxDim) / h);
-          h = maxDim;
+    if (state.activeRoom === 'main') {
+      socket.emit('pubMsg', { text, replyTo: state.replyTo });
+    } else {
+      socket.emit('pvtMsg', { to: state.activeRoom, text, replyTo: state.replyTo });
+    }
+
+    inp.value = '';
+    cancelReply();
+  }
+
+  // Slanje slike (uz automatsko smanjenje ako je prevelika)
+  function handleImageUpload(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxDim = 1280;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w > h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
         }
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, w, h);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
 
-      if (activeRoom === 'main') {
-        socket.emit('pubImg', { image: dataUrl, replyTo: replyState });
-      } else {
-        socket.emit('pvtImg', { to: activeRoom, image: dataUrl, replyTo: replyState });
-      }
-      cancelReply();
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-// Univerzalni 16kHz mono WAV snimač (radi na iOS, Android i PC preglednicima)
-function encodeWav16k(samples, sourceRate) {
-  const targetRate = 16000;
-  const ratio = sourceRate / targetRate;
-  const newLength = Math.round(samples.length / ratio);
-  const downsampled = new Float32Array(newLength);
-
-  for (let i = 0; i < newLength; i++) {
-    const idx = Math.min(samples.length - 1, Math.floor(i * ratio));
-    downsampled[i] = samples[idx];
-  }
-
-  const buffer = new ArrayBuffer(44 + downsampled.length * 2);
-  const view = new DataView(buffer);
-
-  function writeStr(offset, str) {
-    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-  }
-
-  writeStr(0, 'RIFF');
-  view.setUint32(4, 36 + downsampled.length * 2, true);
-  writeStr(8, 'WAVE');
-  writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true); // PCM
-  view.setUint16(22, 1, true); // Mono
-  view.setUint32(24, targetRate, true);
-  view.setUint32(28, targetRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeStr(36, 'data');
-  view.setUint32(40, downsampled.length * 2, true);
-
-  let offset = 44;
-  for (let i = 0; i < downsampled.length; i++, offset += 2) {
-    const s = Math.max(-1, Math.min(1, downsampled[i]));
-    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
-  }
-
-  return new Blob([buffer], { type: 'audio/wav' });
-}
-
-async function toggleVoiceRecord() {
-  const btn = $('btnVoice');
-  const recStatus = $('voiceRecStatus');
-
-  if (!isRecording) {
-    try {
-      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      recAudioCtx = new AudioCtx();
-      if (recAudioCtx.state === 'suspended') {
-        await recAudioCtx.resume();
-      }
-      const source = recAudioCtx.createMediaStreamSource(recStream);
-      recProcessor = recAudioCtx.createScriptProcessor(4096, 1, 1);
-      recChunks = [];
-
-      recProcessor.onaudioprocess = (e) => {
-        if (!isRecording) return;
-        const inputData = e.inputBuffer.getChannelData(0);
-        recChunks.push(new Float32Array(inputData));
-      };
-
-      source.connect(recProcessor);
-      recProcessor.connect(recAudioCtx.destination);
-
-      isRecording = true;
-      recStartTime = Date.now();
-      if (btn) btn.classList.add('recording');
-      if (recStatus) {
-        recStatus.style.display = 'inline-block';
-        recStatus.textContent = '🔴 0s';
-      }
-
-      recTimerInterval = setInterval(() => {
-        const sec = Math.floor((Date.now() - recStartTime) / 1000);
-        if (recStatus) recStatus.textContent = `🔴 ${sec}s`;
-        if (sec >= 45) toggleVoiceRecord();
-      }, 500);
-    } catch (err) {
-      alert('Nije moguće pristupiti mikrofonu. Provjerite dozvole u pregledniku.');
-    }
-  } else {
-    isRecording = false;
-    clearInterval(recTimerInterval);
-    if (btn) btn.classList.remove('recording');
-    if (recStatus) recStatus.style.display = 'none';
-
-    const duration = Math.max(1, Math.round((Date.now() - recStartTime) / 1000));
-    const sampleRate = recAudioCtx ? recAudioCtx.sampleRate : 44100;
-
-    try {
-      if (recProcessor) recProcessor.disconnect();
-      if (recStream) recStream.getTracks().forEach(t => t.stop());
-      if (recAudioCtx) await recAudioCtx.close();
-    } catch (_) {}
-
-    if (recChunks.length > 0) {
-      const totalLen = recChunks.reduce((acc, c) => acc + c.length, 0);
-      const merged = new Float32Array(totalLen);
-      let pos = 0;
-      recChunks.forEach(c => {
-        merged.set(c, pos);
-        pos += c.length;
-      });
-
-      const wavBlob = encodeWav16k(merged, sampleRate);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const audioDataUrl = reader.result;
-        if (activeRoom === 'main') {
-          socket.emit('pubVoice', { audio: audioDataUrl, duration, replyTo: replyState });
+        if (state.activeRoom === 'main') {
+          socket.emit('pubImg', { image: dataUrl, replyTo: state.replyTo });
         } else {
-          socket.emit('pvtVoice', { to: activeRoom, audio: audioDataUrl, duration, replyTo: replyState });
+          socket.emit('pvtImg', { to: state.activeRoom, image: dataUrl, replyTo: state.replyTo });
         }
         cancelReply();
       };
-      reader.readAsDataURL(wavBlob);
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Univerzalno WAV snimanje glasa (16 kHz mono WAV — radi na mobitelu i PC-u)
+  function encodeWav(samples, sampleRate) {
+    const buffer = new ArrayBuffer(44 + samples.length * 2);
+    const view = new DataView(buffer);
+    function writeStr(offset, str) {
+      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    }
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + samples.length * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, samples.length * 2, true);
+
+    let offset = 44;
+    for (let i = 0; i < samples.length; i++, offset += 2) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return new Blob([buffer], { type: 'audio/wav' });
+  }
+
+  function downsampleBuffer(buffer, inRate, outRate) {
+    if (outRate >= inRate) return buffer;
+    const ratio = inRate / outRate;
+    const newLen = Math.round(buffer.length / ratio);
+    const result = new Float32Array(newLen);
+    let offsetResult = 0;
+    let offsetBuffer = 0;
+    while (offsetResult < result.length) {
+      const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+      let accum = 0;
+      let count = 0;
+      for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
+        accum += buffer[i];
+        count++;
+      }
+      result[offsetResult] = count > 0 ? accum / count : 0;
+      offsetResult++;
+      offsetBuffer = nextOffsetBuffer;
+    }
+    return result;
+  }
+
+  async function toggleVoiceRecording() {
+    const btn = $('btnVoice');
+    if (state.isRecording) {
+      stopVoiceRecording(true);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const audioCtx = new Ctx();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+      const source = audioCtx.createMediaStreamSource(stream);
+      const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      state.recChunks = [];
+      state.recStream = stream;
+      state.recAudioCtx = audioCtx;
+      state.recProcessor = processor;
+      state.isRecording = true;
+      state.recStartTime = Date.now();
+
+      processor.onaudioprocess = (e) => {
+        if (!state.isRecording) return;
+        const ch = e.inputBuffer.getChannelData(0);
+        state.recChunks.push(new Float32Array(ch));
+      };
+
+      source.connect(processor);
+      processor.connect(audioCtx.destination);
+
+      if (btn) {
+        btn.classList.add('recording');
+        btn.textContent = '⏹️ 0s';
+      }
+      state.recTimer = setInterval(() => {
+        const sec = Math.floor((Date.now() - state.recStartTime) / 1000);
+        if (btn) btn.textContent = `⏹️ ${sec}s`;
+        if (sec >= 45) stopVoiceRecording(true);
+      }, 500);
+    } catch (err) {
+      alert('Mikrofon nije dostupan ili nije dopušten u pregledniku.');
     }
   }
-}
 
-// ==========================================
-// 9. ADMIN PANEL I MODALI
-// ==========================================
-function renderAdminPanel(data) {
-  if (!data) return;
+  function stopVoiceRecording(sendIt) {
+    if (!state.isRecording) return;
+    state.isRecording = false;
+    clearInterval(state.recTimer);
 
-  // Popis registriranih korisnika i moderatora
-  const regList = $('adminRegList');
-  if (regList) {
-    regList.innerHTML = '';
-    const regs = data.registeredUsers || [];
-    if (regs.length === 0) {
-      regList.innerHTML = '<div class="admin-empty">Nema registriranih korisnika.</div>';
+    const btn = $('btnVoice');
+    if (btn) {
+      btn.classList.remove('recording');
+      btn.textContent = '🎤';
+    }
+
+    const duration = Math.max(1, Math.round((Date.now() - state.recStartTime) / 1000));
+    const inRate = state.recAudioCtx ? state.recAudioCtx.sampleRate : 44100;
+
+    if (state.recProcessor) {
+      try { state.recProcessor.disconnect(); } catch (e) {}
+    }
+    if (state.recStream) {
+      state.recStream.getTracks().forEach((t) => t.stop());
+    }
+    if (state.recAudioCtx) {
+      try { state.recAudioCtx.close(); } catch (e) {}
+    }
+
+    if (!sendIt || state.recChunks.length === 0) return;
+
+    let totalLen = 0;
+    state.recChunks.forEach((c) => (totalLen += c.length));
+    const merged = new Float32Array(totalLen);
+    let offset = 0;
+    state.recChunks.forEach((c) => {
+      merged.set(c, offset);
+      offset += c.length;
+    });
+
+    const downsampled = downsampleBuffer(merged, inRate, 16000);
+    const wavBlob = encodeWav(downsampled, 16000);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const base64Audio = reader.result;
+      if (state.activeRoom === 'main') {
+        socket.emit('pubVoice', { audio: base64Audio, duration, replyTo: state.replyTo });
+      } else {
+        socket.emit('pvtVoice', { to: state.activeRoom, audio: base64Audio, duration, replyTo: state.replyTo });
+      }
+      cancelReply();
+    };
+    reader.readAsDataURL(wavBlob);
+  }
+
+  // Emotikoni
+  function initEmojiPicker() {
+    const bar = $('quickEmojis');
+    const grid = $('emojiGrid');
+    const quickList = ['😀','😂','🤣','😍','😎','🥳','😢','😡','👍','👎','❤️','🔥','🎉','🍻','☕','🎤','👑','🛡️','🙏','💯'];
+
+    if (bar) {
+      bar.innerHTML = '';
+      quickList.forEach((em) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'q-emoji';
+        b.textContent = em;
+        b.addEventListener('click', () => insertEmoji(em));
+        bar.appendChild(b);
+      });
+    }
+
+    function renderCat(cat) {
+      if (!grid) return;
+      grid.innerHTML = '';
+      (EMOJI_CATS[cat] || EMOJI_CATS.faces).forEach((em) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'grid-emoji';
+        b.textContent = em;
+        b.addEventListener('click', () => insertEmoji(em));
+        grid.appendChild(b);
+      });
+    }
+
+    document.querySelectorAll('.emoji-cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.emoji-cat-btn').forEach((x) => x.classList.remove('active'));
+        btn.classList.add('active');
+        renderCat(btn.getAttribute('data-cat'));
+      });
+    });
+
+    renderCat('faces');
+  }
+
+  function insertEmoji(em) {
+    const inp = $('msgInput');
+    if (!inp) return;
+    inp.value += em;
+    inp.focus();
+  }
+
+  // Lightbox i YouTube player
+  function openLightbox(src) {
+    const lb = $('lightboxModal');
+    const img = $('lightboxImg');
+    if (lb && img) {
+      img.src = src;
+      lb.style.display = 'flex';
+    }
+  }
+
+  function openYoutubePlayer(ytId) {
+    const box = $('ytPlayerBox');
+    const frame = $('ytIframe');
+    if (box && frame && ytId) {
+      frame.src = `https://www.youtube.com/embed/${ytId}?autoplay=1`;
+      box.style.display = 'block';
+    }
+  }
+
+  // Povezivanje svih gumba i modala chata
+  function bindChatControls() {
+    const btnSend = $('btnSend');
+    const msgInput = $('msgInput');
+    if (btnSend) btnSend.addEventListener('click', sendCurrentMessage);
+    if (msgInput) {
+      msgInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendCurrentMessage();
+        }
+      });
+    }
+
+    const btnCancelReply = $('btnCancelReply');
+    if (btnCancelReply) btnCancelReply.addEventListener('click', cancelReply);
+
+    const btnImg = $('btnImg');
+    const fileImg = $('fileImg');
+    if (btnImg && fileImg) {
+      btnImg.addEventListener('click', () => fileImg.click());
+      fileImg.addEventListener('change', () => {
+        if (fileImg.files && fileImg.files[0]) {
+          handleImageUpload(fileImg.files[0]);
+          fileImg.value = '';
+        }
+      });
+    }
+
+    const btnVoice = $('btnVoice');
+    if (btnVoice) btnVoice.addEventListener('click', toggleVoiceRecording);
+
+    const btnMoreEmoji = $('btnMoreEmoji');
+    const emojiDrawer = $('emojiDrawer');
+    if (btnMoreEmoji && emojiDrawer) {
+      btnMoreEmoji.addEventListener('click', () => {
+        emojiDrawer.style.display = emojiDrawer.style.display === 'block' ? 'none' : 'block';
+      });
+    }
+
+    // Tema (Tamna / Bijela)
+    const btnTheme = $('btnTheme');
+    if (btnTheme) {
+      btnTheme.textContent = state.lightTheme ? '🌙' : '☀️';
+      btnTheme.addEventListener('click', () => {
+        state.lightTheme = !state.lightTheme;
+        document.body.classList.toggle('light-theme', state.lightTheme);
+        btnTheme.textContent = state.lightTheme ? '🌙' : '☀️';
+        localStorage.setItem('bc_theme', state.lightTheme ? 'light' : 'dark');
+      });
+    }
+
+    // Zvuk obavijesti
+    const btnSound = $('btnSound');
+    if (btnSound) {
+      btnSound.textContent = state.soundEnabled ? '🔔' : '🔕';
+      btnSound.addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        btnSound.textContent = state.soundEnabled ? '🔔' : '🔕';
+        localStorage.setItem('bc_sound', state.soundEnabled ? 'on' : 'off');
+      });
+    }
+
+    // Status modal
+    const btnStatus = $('btnStatus');
+    const statusModal = $('statusModal');
+    const btnSaveStatus = $('btnSaveStatus');
+    if (btnStatus && statusModal) {
+      btnStatus.addEventListener('click', () => {
+        statusModal.style.display = 'flex';
+      });
+    }
+    if (btnSaveStatus) {
+      btnSaveStatus.addEventListener('click', () => {
+        const sel = $('statusSelect');
+        const txt = $('statusCustom');
+        const combined = [sel ? sel.value : '', txt ? txt.value.trim() : ''].filter(Boolean).join(' ');
+        localStorage.setItem('bc_status', combined);
+        socket.emit('updateProfile', { status: combined });
+        if (statusModal) statusModal.style.display = 'none';
+      });
+    }
+
+    // Boja modal
+    const btnColor = $('btnColor');
+    const colorModal = $('colorModal');
+    if (btnColor && colorModal) {
+      btnColor.addEventListener('click', () => {
+        renderColorSwatches('modalColors', state.user ? state.user.color : state.selectedColor, (c) => {
+          if (state.user) state.user.color = c;
+          socket.emit('updateProfile', { color: c });
+          colorModal.style.display = 'none';
+        });
+        colorModal.style.display = 'flex';
+      });
+    }
+
+    // Prikvačena obavijest modal
+    const btnPinNotice = $('btnPinNotice');
+    const pinModal = $('pinModal');
+    const inpPin = $('inpPinNotice');
+    const btnSavePin = $('btnSavePin');
+    const btnClearPin = $('btnClearPin');
+    const btnUnpinBar = $('btnUnpinBar');
+
+    if (btnPinNotice && pinModal) {
+      btnPinNotice.addEventListener('click', () => {
+        if (inpPin) inpPin.value = state.pinnedNotice || '';
+        pinModal.style.display = 'flex';
+      });
+    }
+    if (btnSavePin) {
+      btnSavePin.addEventListener('click', () => {
+        const val = inpPin ? inpPin.value.trim() : '';
+        socket.emit('setPinnedNotice', val);
+        if (pinModal) pinModal.style.display = 'none';
+      });
+    }
+    if (btnClearPin) {
+      btnClearPin.addEventListener('click', () => {
+        if (inpPin) inpPin.value = '';
+        socket.emit('setPinnedNotice', '');
+        if (pinModal) pinModal.style.display = 'none';
+      });
+    }
+    if (btnUnpinBar) {
+      btnUnpinBar.addEventListener('click', () => {
+        socket.emit('setPinnedNotice', '');
+      });
+    }
+
+    // Očisti sobu (Admin)
+    const btnClearRoom = $('btnClearRoom');
+    if (btnClearRoom) {
+      btnClearRoom.addEventListener('click', () => {
+        if (confirm('Obrisati sve poruke u glavnoj sobi za sve korisnike?')) {
+          socket.emit('clearRoom');
+        }
+      });
+    }
+
+    // Admin Panel modal
+    const btnAdminPanel = $('btnAdminPanel');
+    const adminModal = $('adminModal');
+    if (btnAdminPanel && adminModal) {
+      btnAdminPanel.addEventListener('click', () => {
+        adminModal.style.display = 'flex';
+      });
+    }
+
+    const btnChangeAdminPass = $('btnChangeAdminPass');
+    if (btnChangeAdminPass) {
+      btnChangeAdminPass.addEventListener('click', () => {
+        const inp = $('inpNewAdminPass');
+        if (inp && inp.value.trim().length >= 4) {
+          socket.emit('adminAction', { type: 'changeAdminPass', value: inp.value.trim() });
+          inp.value = '';
+        } else {
+          alert('Nova lozinka mora imati najmanje 4 znaka.');
+        }
+      });
+    }
+
+    // Zatvaranje modala
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.getAttribute('data-close-modal');
+        const m = $(targetId);
+        if (m) m.style.display = 'none';
+      });
+    });
+
+    const btnCloseYt = $('btnCloseYt');
+    if (btnCloseYt) {
+      btnCloseYt.addEventListener('click', () => {
+        const box = $('ytPlayerBox');
+        const frame = $('ytIframe');
+        if (frame) frame.src = '';
+        if (box) box.style.display = 'none';
+      });
+    }
+
+    // Mobitel sidebar toggle
+    const btnToggleUsers = $('btnToggleUsers');
+    const usersSidebar = $('usersSidebar');
+    if (btnToggleUsers && usersSidebar) {
+      btnToggleUsers.addEventListener('click', () => {
+        usersSidebar.classList.toggle('open');
+      });
+    }
+
+    // Odjava
+    const btnLogout = $('btnLogout');
+    if (btnLogout) {
+      btnLogout.addEventListener('click', () => {
+        sessionStorage.removeItem('bc_session');
+        location.reload();
+      });
+    }
+  }
+
+  // Socket događaji
+  socket.on('connect', () => {
+    const statusDot = $('connStatus');
+    if (statusDot) statusDot.textContent = '● Povezano sa serverom';
+
+    const saved = sessionStorage.getItem('bc_session');
+    if (saved && !state.user) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.name) {
+          socket.emit('resume', parsed);
+        }
+      } catch (e) {}
+    }
+  });
+
+  socket.on('disconnect', () => {
+    const statusDot = $('connStatus');
+    if (statusDot) statusDot.textContent = '● Ponovno spajanje...';
+  });
+
+  socket.on('authError', (msg) => {
+    const errEl = $('authError') || $('loginError');
+    if (errEl) {
+      errEl.style.display = 'block';
+      errEl.textContent = msg;
     } else {
-      regs.forEach(r => {
+      alert(msg);
+    }
+  });
+
+  socket.on('joinSuccess', ({ user, pinnedNotice, history }) => {
+    state.user = user;
+    const nickEl = $('inpNick') || $('loginName');
+    const passEl = $('inpPass') || $('loginPass');
+
+    sessionStorage.setItem(
+      'bc_session',
+      JSON.stringify({
+        mode: user.isAdmin ? 'login' : state.mode,
+        name: user.name,
+        password: passEl ? passEl.value : '',
+        color: user.color,
+        status: user.status || ''
+      })
+    );
+
+    const loginScreen = $('loginScreen');
+    const chatScreen = $('chatScreen');
+    if (loginScreen) loginScreen.style.display = 'none';
+    if (chatScreen) chatScreen.style.display = 'flex';
+
+    applyRolePermissions();
+    applyPinnedNotice(pinnedNotice);
+
+    const mainBox = getRoomContainer('main');
+    if (mainBox) {
+      mainBox.innerHTML = '';
+      (history || []).forEach((m) => appendMessage('main', m));
+      mainBox.scrollTop = mainBox.scrollHeight;
+    }
+
+    renderRoomTabs();
+  });
+
+  socket.on('roleUpdated', ({ isAdmin, isMod }) => {
+    if (!state.user) return;
+    state.user.isAdmin = !!isAdmin;
+    state.user.isMod = !!isMod;
+    applyRolePermissions();
+    renderOnlineUsers();
+  });
+
+  socket.on('pinnedNotice', (notice) => {
+    applyPinnedNotice(notice);
+  });
+
+  socket.on('userList', (list) => {
+    state.onlineUsers = Array.isArray(list) ? list : [];
+    renderOnlineUsers();
+  });
+
+  socket.on('mainMsg', (msg) => {
+    appendMessage('main', msg);
+    if (msg.type !== 'system' && state.user && msg.from !== state.user.name) {
+      playBeep();
+    }
+  });
+
+  socket.on('msgEdited', ({ target, id, text }) => {
+    const box = getRoomContainer(target || 'main');
+    if (!box) return;
+    const row = box.querySelector(`[data-msg-id="${id}"]`);
+    if (row) {
+      const body = row.querySelector('.msg-body');
+      if (body) {
+        body.innerHTML = formatMessageBody(text) + ' <span class="edited-tag">(uređeno)</span>';
+      }
+    }
+  });
+
+  socket.on('msgDeleted', ({ target, id }) => {
+    const box = getRoomContainer(target || 'main');
+    if (!box) return;
+    const row = box.querySelector(`[data-msg-id="${id}"]`);
+    if (row) row.remove();
+  });
+
+  socket.on('roomCleared', () => {
+    const mainBox = getRoomContainer('main');
+    if (mainBox) {
+      mainBox.innerHTML = '<div class="sys-msg">👑 Admin je očistio povijest glavne sobe.</div>';
+    }
+  });
+
+  socket.on('pvtHistory', ({ peer, messages }) => {
+    const box = getRoomContainer(peer);
+    if (!box) return;
+    box.innerHTML = '';
+    (messages || []).forEach((m) => appendMessage(peer, m));
+    box.scrollTop = box.scrollHeight;
+  });
+
+  socket.on('pvtMsg', ({ peer, msg }) => {
+    if (!state.openPvts.includes(peer)) {
+      state.openPvts.push(peer);
+      socket.emit('getPvtHistory', peer);
+    } else {
+      appendMessage(peer, msg);
+    }
+    if (state.activeRoom !== peer) {
+      state.unreadPvts[peer] = (state.unreadPvts[peer] || 0) + 1;
+      playBeep();
+    }
+    renderRoomTabs();
+  });
+
+  socket.on('sysNotice', (text) => {
+    appendMessage(state.activeRoom, { type: 'system', text });
+  });
+
+  socket.on('forceDisconnect', (reason) => {
+    sessionStorage.removeItem('bc_session');
+    alert(reason || 'Odspojeni ste sa servera.');
+    location.reload();
+  });
+
+  socket.on('adminData', ({ registeredUsers, moderators, bannedNames, bannedIps }) => {
+    const regList = $('adminRegList');
+    if (regList) {
+      regList.innerHTML = '';
+      (registeredUsers || []).forEach((r) => {
         const row = document.createElement('div');
         row.className = 'admin-list-row';
         row.innerHTML = `
           <span style="color:${escapeHtml(r.color)}">${r.isMod ? '🛡️ ' : ''}${escapeHtml(r.name)}</span>
-          <div class="admin-row-btns">
-            <button type="button" class="btn-sm btn-mod-toggle">${r.isMod ? 'Skini Mod' : 'Imenuj Mod'}</button>
-            <button type="button" class="btn-sm btn-danger btn-del-reg">Obriši</button>
+          <div>
+            <button type="button" class="a-btn btn-tog-mod">${r.isMod ? 'Ukloni Mod' : 'Imenuj Mod'}</button>
+            <button type="button" class="a-btn danger btn-del-reg">Obriši</button>
           </div>
         `;
-        row.querySelector('.btn-mod-toggle').addEventListener('click', () => {
+        row.querySelector('.btn-tog-mod').addEventListener('click', () => {
           socket.emit('modAction', { action: 'toggleMod', targetName: r.name });
         });
         row.querySelector('.btn-del-reg').addEventListener('click', () => {
-          if (confirm(`Obrisati registraciju korisnika ${r.name}?`)) {
-            socket.emit('adminAction', { type: 'deleteReg', value: r.name });
-          }
+          socket.emit('adminAction', { type: 'deleteReg', value: r.name });
         });
         regList.appendChild(row);
       });
     }
-  }
 
-  // Popis blokiranih nadimaka i IP adresa
-  const banList = $('adminBanList');
-  if (banList) {
-    banList.innerHTML = '';
-    const bNames = data.bannedNames || [];
-    const bIps = data.bannedIps || [];
-    if (bNames.length === 0 && bIps.length === 0) {
-      banList.innerHTML = '<div class="admin-empty">Nema aktivnih banova.</div>';
-    } else {
-      bNames.forEach(n => {
+    const banList = $('adminBanList');
+    if (banList) {
+      banList.innerHTML = '';
+      (bannedNames || []).forEach((bn) => {
         const row = document.createElement('div');
         row.className = 'admin-list-row';
-        row.innerHTML = `<span>Nadimak: <strong>${escapeHtml(n)}</strong></span><button type="button" class="btn-sm">Odbaniraj</button>`;
+        row.innerHTML = `<span>⛔ ${escapeHtml(bn)}</span><button type="button" class="a-btn">Odbanuj</button>`;
         row.querySelector('button').addEventListener('click', () => {
-          socket.emit('adminAction', { type: 'unbanName', value: n });
+          socket.emit('adminAction', { type: 'unbanName', value: bn });
         });
         banList.appendChild(row);
       });
-      bIps.forEach(ip => {
+      (bannedIps || []).forEach((bip) => {
         const row = document.createElement('div');
         row.className = 'admin-list-row';
-        row.innerHTML = `<span>IP: <strong>${escapeHtml(ip)}</strong></span><button type="button" class="btn-sm">Odbaniraj</button>`;
+        row.innerHTML = `<span>🌐 IP: ${escapeHtml(bip)}</span><button type="button" class="a-btn">Ukloni IP</button>`;
         row.querySelector('button').addEventListener('click', () => {
-          socket.emit('adminAction', { type: 'unbanIp', value: ip });
+          socket.emit('adminAction', { type: 'unbanIp', value: bip });
         });
         banList.appendChild(row);
       });
     }
-  }
-}
+  });
 
-function initChatControls() {
-  // Brzi emotikoni iznad polja za unos
-  const emojiBar = $('quickEmojiBar');
-  if (emojiBar) {
-    emojiBar.innerHTML = '';
-    QUICK_EMOJIS.forEach(em => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'emoji-btn';
-      b.textContent = em;
-      b.addEventListener('click', () => {
-        const inp = $('msgInput');
-        if (inp) {
-          inp.value += em;
-          inp.focus();
-        }
-      });
-      emojiBar.appendChild(b);
-    });
-  }
-
-  // Slanje poruke
-  const sendBtn = $('btnSend');
-  const msgInput = $('msgInput');
-  if (sendBtn) sendBtn.addEventListener('click', sendCurrentMessage);
-  if (msgInput) {
-    msgInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        sendCurrentMessage();
-      }
-    });
-  }
-
-  // Odustani od odgovora (Reply)
-  const cancelReplyBtn = $('btnCancelReply');
-  if (cancelReplyBtn) cancelReplyBtn.addEventListener('click', cancelReply);
-
-  // Slika upload
-  const imgBtn = $('btnImage');
-  const imgInput = $('imageFileInput');
-  if (imgBtn && imgInput) {
-    imgBtn.addEventListener('click', () => imgInput.click());
-    imgInput.addEventListener('change', (e) => {
-      if (e.target.files && e.target.files[0]) {
-        handleImageUpload(e.target.files[0]);
-        e.target.value = '';
-      }
-    });
-  }
-
-  // Glasovna poruka
-  const voiceBtn = $('btnVoice');
-  if (voiceBtn) voiceBtn.addEventListener('click', toggleVoiceRecord);
-
-  // Tema (Tamna / Bijela)
-  const themeBtn = $('btnThemeToggle');
-  if (themeBtn) {
-    themeBtn.addEventListener('click', () => {
-      isLightTheme = !isLightTheme;
-      localStorage.setItem('bc_theme', isLightTheme ? 'light' : 'dark');
-      applyTheme();
-    });
-  }
-
-  // Status modal
-  const statusBtn = $('btnStatus');
-  if (statusBtn) {
-    statusBtn.addEventListener('click', () => {
-      const inp = $('statusInput');
-      if (inp) inp.value = (currentUser && currentUser.status) || '';
-      $('statusModal').style.display = 'flex';
-    });
-  }
-  if ($('btnSaveStatus')) {
-    $('btnSaveStatus').addEventListener('click', () => {
-      const val = ($('statusInput')?.value || '').trim();
-      if (currentUser) currentUser.status = val;
-      localStorage.setItem('bc_status', val);
-      socket.emit('updateProfile', { status: val });
-      $('statusModal').style.display = 'none';
-    });
-  }
-  if ($('btnClearStatus')) {
-    $('btnClearStatus').addEventListener('click', () => {
-      if (currentUser) currentUser.status = '';
-      localStorage.removeItem('bc_status');
-      socket.emit('updateProfile', { status: '' });
-      $('statusModal').style.display = 'none';
-    });
-  }
-  if ($('btnCloseStatusModal')) {
-    $('btnCloseStatusModal').addEventListener('click', () => {
-      $('statusModal').style.display = 'none';
-    });
-  }
-
-  // Boja modal
-  const colorBtn = $('btnColor');
-  if (colorBtn) {
-    colorBtn.addEventListener('click', () => {
-      renderColorGrid('modalColorGrid', currentUser ? currentUser.color : selectedColor, (hex) => {
-        selectedColor = hex;
-        if (currentUser) currentUser.color = hex;
-        localStorage.setItem('bc_color', hex);
-        socket.emit('updateProfile', { color: hex });
-        $('colorModal').style.display = 'none';
-      });
-      $('colorModal').style.display = 'flex';
-    });
-  }
-  if ($('btnCloseColorModal')) {
-    $('btnCloseColorModal').addEventListener('click', () => {
-      $('colorModal').style.display = 'none';
-    });
-  }
-
-  // Prikvačena obavijest gumbi
-  if ($('btnPinNotice')) $('btnPinNotice').addEventListener('click', openPinModal);
-  if ($('btnSavePin')) $('btnSavePin').addEventListener('click', savePinnedNotice);
-  if ($('btnClearPin')) $('btnClearPin').addEventListener('click', clearPinnedNotice);
-  if ($('btnClosePinModal')) $('btnClosePinModal').addEventListener('click', closePinModal);
-  if ($('btnDismissPinBar')) $('btnDismissPinBar').addEventListener('click', clearPinnedNotice);
-
-  // Očisti sobu (Admin)
-  if ($('btnClearRoom')) {
-    $('btnClearRoom').addEventListener('click', () => {
-      if (confirm('Obrisati sve poruke u glavnoj sobi svima?')) {
-        socket.emit('clearRoom');
-      }
-    });
-  }
-
-  // Admin Panel modal
-  if ($('btnAdminPanel')) {
-    $('btnAdminPanel').addEventListener('click', () => {
-      $('adminModal').style.display = 'flex';
-    });
-  }
-  if ($('btnCloseAdminModal')) {
-    $('btnCloseAdminModal').addEventListener('click', () => {
-      $('adminModal').style.display = 'none';
-    });
-  }
-  if ($('btnChangeAdminPass')) {
-    $('btnChangeAdminPass').addEventListener('click', () => {
-      const np = ($('newAdminPassInput')?.value || '').trim();
-      if (np.length < 4) {
-        alert('Nova Admin lozinka mora imati najmanje 4 znaka.');
-        return;
-      }
-      socket.emit('adminAction', { type: 'changeAdminPass', value: np });
-      $('newAdminPassInput').value = '';
-    });
-  }
-
-  // Mobitel gumb za prikaz/sakrivanje popisa korisnika
-  if ($('btnToggleUsersMobile')) {
-    $('btnToggleUsersMobile').addEventListener('click', () => {
-      const sidebar = $('usersSidebar');
-      if (sidebar) sidebar.classList.toggle('mobile-open');
-    });
-  }
-
-  // Lightbox zatvaranje
-  if ($('imageLightbox')) {
-    $('imageLightbox').addEventListener('click', () => {
-      $('imageLightbox').style.display = 'none';
-    });
-  }
-
-  // Odjava
-  if ($('btnLogout')) {
-    $('btnLogout').addEventListener('click', () => {
-      lastJoinPayload = null;
-      currentUser = null;
-      location.reload();
-    });
-  }
-}
-
-// ==========================================
-// 10. SOCKET.IO DOGAĐAJI
-// ==========================================
-socket.on('authError', (msg) => {
-  showAuthError(msg);
-});
-
-socket.on('joinSuccess', ({ user, pinnedNotice, history }) => {
-  currentUser = user;
-  localStorage.setItem('bc_name', user.name);
-  localStorage.setItem('bc_color', user.color);
-
-  const loginScreen = $('loginScreen');
-  const chatApp = $('chatApp');
-  if (loginScreen) loginScreen.style.display = 'none';
-  if (chatApp) chatApp.style.display = 'flex';
-
-  updateRoleVisibility();
-  applyPinnedNotice(pinnedNotice);
-
-  const mainBox = $('room-main');
-  if (mainBox) {
-    mainBox.innerHTML = '';
-    (history || []).forEach(m => appendMessage(mainBox, m, 'main'));
-    mainBox.scrollTop = mainBox.scrollHeight;
-  }
-
-  switchRoom('main');
-});
-
-socket.on('connect', () => {
-  if (currentUser && lastJoinPayload) {
-    socket.emit('resume', {
-      ...lastJoinPayload,
-      color: currentUser.color,
-      status: currentUser.status
-    });
-  }
-});
-
-socket.on('userList', (list) => {
-  onlineUsers = Array.isArray(list) ? list : [];
-  renderUserList();
-});
-
-socket.on('roleUpdated', ({ isAdmin, isMod }) => {
-  if (!currentUser) return;
-  currentUser.isAdmin = !!isAdmin;
-  currentUser.isMod = !!isMod;
-  updateRoleVisibility();
-  renderUserList();
-});
-
-socket.on('pinnedNotice', (notice) => {
-  applyPinnedNotice(notice);
-});
-
-socket.on('mainMsg', (msg) => {
-  const mainBox = $('room-main');
-  appendMessage(mainBox, msg, 'main');
-});
-
-socket.on('pvtHistory', ({ peer, messages }) => {
-  if (!peer) return;
-  const lower = peer.toLowerCase();
-  const info = openPvts.get(lower);
-  if (!info) return;
-  info.loaded = true;
-  const box = ensurePvtContainer(info.peerName);
-  box.innerHTML = '';
-  (messages || []).forEach(m => appendMessage(box, m, info.peerName));
-  box.scrollTop = box.scrollHeight;
-});
-
-socket.on('pvtMsg', ({ peer, msg }) => {
-  if (!peer || !msg) return;
-  if (blockedUsers.has(peer.toLowerCase())) return;
-
-  const lower = peer.toLowerCase();
-  if (!openPvts.has(lower)) {
-    openPvts.set(lower, { peerName: peer, unread: 0, loaded: true });
-    ensurePvtContainer(peer);
-  }
-
-  const info = openPvts.get(lower);
-  const box = ensurePvtContainer(info.peerName);
-  appendMessage(box, msg, info.peerName);
-
-  if (activeRoom.toLowerCase() !== lower) {
-    info.unread = (info.unread || 0) + 1;
-  }
-  renderRoomTabs();
-});
-
-socket.on('msgEdited', ({ target, id, text }) => {
-  const row = document.querySelector(`.msg-row[data-msg-id="${id}"]`);
-  if (!row) return;
-  const contentEl = row.querySelector('.msg-content');
-  if (contentEl) {
-    contentEl.innerHTML = formatMessageContent(text) + ` <span class="edited-tag">(uređeno)</span>`;
-  }
-});
-
-socket.on('msgDeleted', ({ id }) => {
-  const row = document.querySelector(`.msg-row[data-msg-id="${id}"]`);
-  if (row) row.remove();
-});
-
-socket.on('roomCleared', () => {
-  const mainBox = $('room-main');
-  if (mainBox) {
-    mainBox.innerHTML = '<div class="sys-msg">👑 Admin je očistio poruke u glavnoj sobi.</div>';
-  }
-});
-
-socket.on('adminData', (data) => {
-  renderAdminPanel(data);
-});
-
-socket.on('sysNotice', (text) => {
-  const mainBox = $('room-main');
-  appendMessage(mainBox, {
-    id: 'sys-' + Date.now(),
-    type: 'system',
-    text
-  }, 'main');
-});
-
-socket.on('forceDisconnect', (reason) => {
-  lastJoinPayload = null;
-  currentUser = null;
-  alert(reason || 'Veza je prekinuta.');
-  location.reload();
-});
-
-// Pokretanje pri učitavanju stranice
-document.addEventListener('DOMContentLoaded', () => {
-  applyTheme();
-  initLoginScreen();
-  initChatControls();
-});
+  // Pokretanje aplikacije
+  document.addEventListener('DOMContentLoaded', () => {
+    initLoginScreen();
+    initEmojiPicker();
+    bindChatControls();
+  });
+})();
