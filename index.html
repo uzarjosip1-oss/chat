@@ -5,26 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Balkanci Chat</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <meta name="theme-color" content="#0f172a" />
   <style>
     :root {
       --bg-main: #0f172a;
-      --bg-panel: #1e293b;
+      --bg-card: #1e293b;
       --bg-input: #0b1120;
       --bg-hover: #334155;
       --border: #334155;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
       --accent: #38bdf8;
-      --green: #22c55e;
-      --red: #ef4444;
+      --green: #16a34a;
+      --green-hover: #15803d;
+      --red: #dc2626;
       --amber: #f59e0b;
     }
 
     body.light-theme {
       --bg-main: #f1f5f9;
-      --bg-panel: #ffffff;
+      --bg-card: #ffffff;
       --bg-input: #f8fafc;
       --bg-hover: #e2e8f0;
       --border: #cbd5e1;
@@ -40,68 +41,57 @@
     }
 
     html, body {
-      height: 100%;
       width: 100%;
+      height: 100%;
       background: var(--bg-main);
       color: var(--text-main);
       overflow: hidden;
     }
 
-    /* ==================== LOGIN EKRAN ==================== */
+    /* ================= LOGIN SCREEN ================= */
     #loginScreen {
       position: fixed;
       inset: 0;
+      width: 100vw;
+      height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
       background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
-      z-index: 500;
+      z-index: 1000;
       overflow-y: auto;
     }
 
     .login-card {
       width: 100%;
       max-width: 420px;
-      background: #162032;
-      border: 1px solid #2e3d56;
+      margin: auto;
+      background: #131c2e;
+      border: 1px solid #26334d;
       border-radius: 18px;
-      padding: 26px 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    }
-
-    .login-header {
+      padding: 28px 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
       text-align: center;
-      margin-bottom: 18px;
     }
 
-    .login-header h1 {
-      font-size: 1.55rem;
+    .login-logo {
+      font-size: 38px;
+      margin-bottom: 6px;
+      line-height: 1;
+    }
+
+    .login-title {
+      font-size: 24px;
       font-weight: 700;
       color: #f8fafc;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
       margin-bottom: 4px;
     }
 
-    .login-header p {
-      font-size: 0.85rem;
+    .login-sub {
+      font-size: 13px;
       color: #94a3b8;
-    }
-
-    .conn-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      color: #4ade80;
-      background: rgba(34, 197, 94, 0.12);
-      border: 1px solid rgba(34, 197, 94, 0.3);
-      padding: 3px 10px;
-      border-radius: 999px;
-      margin-top: 8px;
+      margin-bottom: 20px;
     }
 
     .auth-tabs {
@@ -111,20 +101,20 @@
       background: #0b1120;
       padding: 5px;
       border-radius: 12px;
-      border: 1px solid #263449;
-      margin-bottom: 16px;
+      border: 1px solid #1e293b;
+      margin-bottom: 18px;
     }
 
     .auth-tab {
       background: transparent;
       border: none;
       color: #94a3b8;
-      padding: 9px 6px;
-      border-radius: 8px;
-      font-size: 0.88rem;
+      font-size: 14px;
       font-weight: 600;
+      padding: 9px 6px;
+      border-radius: 9px;
       cursor: pointer;
-      transition: all 0.18s ease;
+      transition: all 0.15s ease;
     }
 
     .auth-tab:hover {
@@ -138,12 +128,13 @@
     }
 
     .form-group {
+      text-align: left;
       margin-bottom: 14px;
     }
 
-    .form-group label {
+    .form-label {
       display: block;
-      font-size: 0.82rem;
+      font-size: 13px;
       font-weight: 600;
       color: #cbd5e1;
       margin-bottom: 6px;
@@ -151,181 +142,169 @@
 
     .login-input {
       width: 100%;
-      background: #0b1120;
-      border: 1px solid #334155;
-      color: #f8fafc;
-      padding: 11px 14px;
+      padding: 12px 14px;
       border-radius: 10px;
-      font-size: 0.95rem;
+      border: 1px solid #334155;
+      background: #0b1120;
+      color: #f8fafc;
+      font-size: 15px;
       outline: none;
-      transition: border-color 0.2s;
+      transition: border-color 0.15s;
     }
 
     .login-input:focus {
       border-color: #38bdf8;
     }
 
+    #loginPassGroup {
+      display: none;
+    }
+
     .color-grid {
       display: grid;
       grid-template-columns: repeat(9, 1fr);
       gap: 8px;
-      margin-top: 6px;
+      background: #0b1120;
+      padding: 10px;
+      border-radius: 12px;
+      border: 1px solid #1e293b;
+      justify-items: center;
     }
 
-    .color-dot {
-      width: 100%;
-      aspect-ratio: 1 / 1;
+    .color-swatch {
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       border: 2px solid transparent;
       cursor: pointer;
-      transition: transform 0.15s, border-color 0.15s;
+      transition: transform 0.12s, border-color 0.12s;
     }
 
-    .color-dot:hover {
+    .color-swatch:hover {
       transform: scale(1.12);
     }
 
-    .color-dot.selected {
+    .color-swatch.selected {
       border-color: #ffffff;
       transform: scale(1.15);
-      box-shadow: 0 0 0 2px #0f172a, 0 0 10px rgba(255, 255, 255, 0.5);
-    }
-
-    .auth-error {
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-      font-size: 0.84rem;
-      padding: 9px 12px;
-      border-radius: 9px;
-      margin-bottom: 12px;
-      display: none;
+      box-shadow: 0 0 0 2px #38bdf8;
     }
 
     .btn-join {
       width: 100%;
-      background: linear-gradient(135deg, #16a34a, #15803d);
-      color: #ffffff;
-      border: none;
+      margin-top: 6px;
       padding: 13px;
-      border-radius: 11px;
-      font-size: 1rem;
+      border: none;
+      border-radius: 12px;
+      background: var(--green);
+      color: #ffffff;
+      font-size: 16px;
       font-weight: 700;
       cursor: pointer;
-      margin-top: 4px;
-      box-shadow: 0 6px 18px rgba(22, 163, 74, 0.35);
-      transition: transform 0.15s, filter 0.15s;
+      transition: background 0.15s;
     }
 
     .btn-join:hover {
-      filter: brightness(1.08);
+      background: var(--green-hover);
     }
 
-    .btn-join:active {
-      transform: scale(0.99);
+    #loginError {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #f87171;
+      min-height: 18px;
     }
 
-    /* ==================== GLAVNI CHAT SUČELJE ==================== */
-    #chatScreen {
+    /* ================= MAIN CHAT APP ================= */
+    #chatApp {
       display: none;
       flex-direction: column;
-      height: 100vh;
-      height: 100dvh;
       width: 100%;
+      height: 100dvh;
+      background: var(--bg-main);
     }
 
-    .top-header {
-      background: var(--bg-panel);
-      border-bottom: 1px solid var(--border);
-      padding: 8px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    .header-row-top {
+    .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
       flex-wrap: wrap;
     }
 
-    .header-tools {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .tool-btn {
-      background: var(--bg-input);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      white-space: nowrap;
-    }
-
-    .tool-btn:hover {
-      background: var(--bg-hover);
-    }
-
-    .tool-btn.danger {
-      background: rgba(239, 68, 68, 0.16);
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-    }
-
-    body.light-theme .tool-btn.danger {
-      color: #dc2626;
-    }
-
-    .tool-btn.admin-btn {
-      background: rgba(245, 158, 11, 0.16);
-      border-color: rgba(245, 158, 11, 0.45);
-      color: #fcd34d;
-    }
-
-    body.light-theme .tool-btn.admin-btn {
-      color: #b45309;
-    }
-
-    .tabs-bar {
+    .topbar-left {
       display: flex;
       align-items: center;
       gap: 6px;
       overflow-x: auto;
-      padding-bottom: 2px;
-      scrollbar-width: thin;
+      max-width: 100%;
+      scrollbar-width: none;
+    }
+
+    .topbar-left::-webkit-scrollbar {
+      display: none;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .top-btn {
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .top-btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .top-btn.danger {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+
+    .top-btn.warn {
+      background: #d97706;
+      border-color: #d97706;
+      color: #fff;
     }
 
     .room-tab {
       background: var(--bg-input);
       color: var(--text-muted);
       border: 1px solid var(--border);
-      padding: 5px 12px;
       border-radius: 8px;
-      font-size: 0.82rem;
+      padding: 6px 11px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      white-space: nowrap;
-      flex-shrink: 0;
     }
 
     .room-tab.active {
       background: #2563eb;
-      border-color: #3b82f6;
+      border-color: #2563eb;
       color: #ffffff;
     }
 
@@ -341,73 +320,36 @@
     }
 
     .tab-close {
-      font-size: 0.78rem;
-      opacity: 0.8;
+      font-size: 12px;
+      opacity: 0.85;
       padding: 0 2px;
     }
 
-    .tab-close:hover {
-      opacity: 1;
-      color: #fca5a5;
-    }
-
-    /* Prikvačena obavijest - ZADANO SKRIVENA */
+    /* Pinned Notice Bar - skrivena dok nije zadana */
     #pinnedNoticeBar {
       display: none;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(234, 88, 12, 0.18));
-      border-bottom: 1px solid rgba(245, 158, 11, 0.4);
-      padding: 7px 14px;
-      font-size: 0.84rem;
-      color: #fde68a;
+      padding: 8px 14px;
+      background: rgba(245, 158, 11, 0.15);
+      border-bottom: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+      font-size: 13px;
+      font-weight: 600;
       flex-shrink: 0;
     }
 
     body.light-theme #pinnedNoticeBar {
-      color: #92400e;
       background: #fef3c7;
+      color: #92400e;
     }
 
-    .pin-close-btn {
-      background: rgba(239, 68, 68, 0.25);
-      border: 1px solid rgba(239, 68, 68, 0.5);
-      color: #fca5a5;
-      border-radius: 6px;
-      padding: 2px 7px;
-      font-size: 0.78rem;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    /* YouTube mini player */
-    #ytPlayerBar {
-      display: none;
-      background: #000000;
-      border-bottom: 1px solid var(--border);
-      padding: 8px 12px;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    #ytPlayerFrame {
-      width: 100%;
-      max-width: 420px;
-      height: 210px;
-      border: none;
-      border-radius: 8px;
-    }
-
-    /* Glavni raspored: Poruke + Desni popis korisnika */
     .chat-body {
       display: flex;
       flex: 1;
       min-height: 0;
       overflow: hidden;
-      position: relative;
     }
 
     .messages-wrap {
@@ -415,10 +357,27 @@
       display: flex;
       flex-direction: column;
       min-width: 0;
-      min-height: 0;
+      position: relative;
     }
 
-    .messages-area {
+    #ytPlayerBox {
+      display: none;
+      background: #000;
+      border-bottom: 1px solid var(--border);
+      padding: 6px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    #ytPlayerBox iframe {
+      width: 100%;
+      max-width: 420px;
+      height: 210px;
+      border: none;
+      border-radius: 8px;
+    }
+
+    #messagesContainer {
       flex: 1;
       overflow-y: auto;
       padding: 12px 14px;
@@ -428,11 +387,14 @@
     }
 
     .msg-row {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
       max-width: 88%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
       word-break: break-word;
     }
 
@@ -441,9 +403,9 @@
       border-color: rgba(56, 189, 248, 0.4);
     }
 
-    .msg-system {
+    .msg-sys {
       align-self: center;
-      font-size: 0.78rem;
+      font-size: 12px;
       color: var(--text-muted);
       background: rgba(148, 163, 184, 0.1);
       padding: 4px 12px;
@@ -451,13 +413,14 @@
       text-align: center;
     }
 
-    .msg-meta {
+    .msg-head {
       display: flex;
       align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      margin-bottom: 3px;
+      width: 100%;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 4px;
-      font-size: 0.82rem;
     }
 
     .msg-author {
@@ -469,7 +432,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.74rem;
+      font-size: 11px;
       color: var(--text-muted);
     }
 
@@ -478,29 +441,29 @@
       border: none;
       color: var(--text-muted);
       cursor: pointer;
-      font-size: 0.82rem;
-      padding: 1px 4px;
-      border-radius: 4px;
+      font-size: 13px;
+      padding: 1px 3px;
     }
 
     .msg-act-btn:hover {
-      background: var(--bg-hover);
       color: var(--text-main);
     }
 
     .reply-quote {
-      background: rgba(56, 189, 248, 0.1);
-      border-left: 3px solid #38bdf8;
-      padding: 4px 8px;
-      border-radius: 5px;
-      font-size: 0.78rem;
+      font-size: 12px;
       color: var(--text-muted);
+      background: var(--bg-input);
+      border-left: 3px solid var(--accent);
+      padding: 4px 8px;
+      border-radius: 4px;
       margin-bottom: 5px;
+      width: 100%;
     }
 
     .msg-text {
-      font-size: 0.92rem;
+      font-size: 14.5px;
       line-height: 1.42;
+      white-space: pre-wrap;
     }
 
     .msg-text a {
@@ -508,49 +471,33 @@
       text-decoration: underline;
     }
 
-    .edited-tag {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      font-style: italic;
-      margin-left: 5px;
-    }
-
     .msg-img {
       max-width: 260px;
       max-height: 260px;
-      border-radius: 8px;
+      border-radius: 10px;
       margin-top: 4px;
       cursor: pointer;
-      display: block;
     }
 
-    .yt-card {
-      margin-top: 6px;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 10px;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      cursor: pointer;
-      font-size: 0.82rem;
-      color: #38bdf8;
+    .msg-audio {
+      max-width: 250px;
+      height: 36px;
+      margin-top: 4px;
     }
 
-    /* Desni popis online korisnika */
-    .users-sidebar {
-      width: 230px;
-      background: var(--bg-panel);
+    /* Sidebar */
+    .sidebar {
+      width: 245px;
+      background: var(--bg-card);
       border-left: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       flex-shrink: 0;
     }
 
-    .sidebar-header {
+    .sidebar-head {
       padding: 10px 12px;
-      font-size: 0.84rem;
+      font-size: 13px;
       font-weight: 700;
       border-bottom: 1px solid var(--border);
       display: flex;
@@ -558,7 +505,7 @@
       justify-content: space-between;
     }
 
-    .users-list {
+    #userList {
       flex: 1;
       overflow-y: auto;
       padding: 8px;
@@ -570,7 +517,7 @@
     .user-item {
       background: var(--bg-input);
       border: 1px solid var(--border);
-      border-radius: 9px;
+      border-radius: 10px;
       padding: 7px 9px;
       display: flex;
       flex-direction: column;
@@ -587,8 +534,8 @@
     .user-name-btn {
       background: none;
       border: none;
+      font-size: 13.5px;
       font-weight: 700;
-      font-size: 0.86rem;
       cursor: pointer;
       text-align: left;
       overflow: hidden;
@@ -596,96 +543,91 @@
       white-space: nowrap;
     }
 
-    .user-status-line {
-      font-size: 0.74rem;
+    .user-status-txt {
+      font-size: 11px;
       color: var(--text-muted);
-      padding-left: 2px;
     }
 
-    .user-mod-controls {
+    .user-mod-btns {
       display: flex;
       flex-wrap: wrap;
       gap: 4px;
       margin-top: 2px;
     }
 
-    .mini-ctrl {
-      font-size: 0.68rem;
+    .mini-btn {
+      font-size: 10.5px;
       padding: 2px 6px;
       border-radius: 5px;
       border: 1px solid var(--border);
-      background: var(--bg-panel);
+      background: var(--bg-card);
       color: var(--text-main);
       cursor: pointer;
     }
 
-    .mini-ctrl:hover {
+    .mini-btn:hover {
       background: var(--bg-hover);
     }
 
-    /* Donja traka za unos */
-    .bottom-composer {
-      background: var(--bg-panel);
-      border-top: 1px solid var(--border);
-      padding: 7px 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
+    /* Input bar */
     #replyBar {
       display: none;
       align-items: center;
       justify-content: space-between;
+      padding: 6px 12px;
       background: rgba(56, 189, 248, 0.14);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 5px 10px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      color: #7dd3fc;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--accent);
     }
 
-    body.light-theme #replyBar {
-      color: #0369a1;
-    }
-
-    .quick-emojis {
+    .emoji-strip {
       display: flex;
       align-items: center;
       gap: 4px;
+      padding: 6px 10px;
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
       overflow-x: auto;
-      padding-bottom: 2px;
-    }
-
-    .q-emoji {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 3px 6px;
-      font-size: 0.95rem;
-      cursor: pointer;
+      scrollbar-width: none;
       flex-shrink: 0;
     }
 
-    .q-emoji:hover {
+    .emoji-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .emoji-quick {
+      background: transparent;
+      border: none;
+      font-size: 19px;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 6px;
+    }
+
+    .emoji-quick:hover {
       background: var(--bg-hover);
     }
 
-    .input-row {
+    .input-bar {
       display: flex;
       align-items: center;
       gap: 6px;
+      padding: 8px 10px;
+      background: var(--bg-card);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
     }
 
-    .icon-action-btn {
+    .icon-btn {
       background: var(--bg-input);
       border: 1px solid var(--border);
       color: var(--text-main);
+      border-radius: 10px;
       width: 38px;
       height: 38px;
-      border-radius: 9px;
-      font-size: 1.05rem;
+      font-size: 17px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -693,10 +635,10 @@
       flex-shrink: 0;
     }
 
-    .icon-action-btn.recording {
-      background: #dc2626;
-      border-color: #ef4444;
-      color: #ffffff;
+    .icon-btn.recording {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
       animation: pulseTab 0.9s infinite;
     }
 
@@ -704,357 +646,296 @@
       flex: 1;
       min-width: 0;
       height: 38px;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      color: var(--text-main);
       padding: 0 12px;
-      border-radius: 9px;
-      font-size: 0.92rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 14.5px;
       outline: none;
     }
 
-    #msgInput:focus {
-      border-color: #38bdf8;
-    }
-
-    .btn-send {
+    #btnSend {
       height: 38px;
-      background: #2563eb;
-      color: #ffffff;
-      border: none;
       padding: 0 16px;
-      border-radius: 9px;
-      font-size: 0.9rem;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
       font-weight: 700;
+      font-size: 14px;
       cursor: pointer;
       flex-shrink: 0;
     }
 
-    /* ==================== MODALNI PROZORI (ZADANO SKRIVENI) ==================== */
+    /* Modals */
     .modal-backdrop {
       display: none;
       position: fixed;
       inset: 0;
       background: rgba(0, 0, 0, 0.72);
-      z-index: 900;
+      z-index: 2000;
       align-items: center;
       justify-content: center;
       padding: 16px;
     }
 
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-box {
-      background: var(--bg-panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+    .modal-card {
       width: 100%;
-      max-width: 440px;
+      max-width: 420px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
       max-height: 85vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+      overflow-y: auto;
     }
 
     .modal-head {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
+      margin-bottom: 12px;
       font-weight: 700;
+      font-size: 16px;
     }
 
-    .modal-body {
-      padding: 14px 16px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .emoji-picker-grid {
-      display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      gap: 6px;
-    }
-
-    .emoji-picker-grid button {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 6px;
-      font-size: 1.15rem;
-      cursor: pointer;
-    }
-
-    .admin-section {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
-    }
-
-    .admin-section h4 {
-      font-size: 0.84rem;
-      margin-bottom: 8px;
-      color: #38bdf8;
-    }
-
-    .admin-list-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 5px 0;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.84rem;
-    }
-
-    .admin-list-row:last-child {
-      border-bottom: none;
-    }
-
-    /* Responsive mobitel */
     @media (max-width: 768px) {
-      .users-sidebar {
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        width: 260px;
-        z-index: 700;
-        transform: translateX(100%);
-        transition: transform 0.22s ease;
-        box-shadow: -10px 0 30px rgba(0, 0, 0, 0.6);
+      .topbar {
+        flex-direction: column;
+        align-items: stretch;
       }
-
-      .users-sidebar.mobile-open {
+      .sidebar {
+        position: fixed;
+        top: 86px;
+        right: 0;
+        bottom: 92px;
+        z-index: 1500;
+        transform: translateX(100%);
+        transition: transform 0.2s ease;
+        box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5);
+      }
+      .sidebar.open {
         transform: translateX(0);
       }
-
-      .msg-row {
-        max-width: 94%;
+      #btnToggleUsers {
+        display: inline-flex !important;
       }
     }
   </style>
 </head>
 <body>
 
-  <!-- ==================== 1. LOGIN EKRAN ==================== -->
+  <!-- ================= LOGIN SCREEN ================= -->
   <div id="loginScreen">
     <div class="login-card">
-      <div class="login-header">
-        <h1>💬 Balkanci Chat</h1>
-        <p>Brzi razgovor uživo • Glavna soba i privatne poruke</p>
-        <div id="connStatus" class="conn-pill">● Povezano sa serverom</div>
-      </div>
+      <div class="login-logo">💬</div>
+      <div class="login-title">Balkanci Chat</div>
+      <div class="login-sub">Brzi razgovor uživo • Glavna soba i privatne poruke</div>
 
       <div class="auth-tabs">
-        <button type="button" class="auth-tab active" data-mode="guest" onclick="setAuthMode('guest')">Gost</button>
-        <button type="button" class="auth-tab" data-mode="login" onclick="setAuthMode('login')">Prijava</button>
-        <button type="button" class="auth-tab" data-mode="register" onclick="setAuthMode('register')">Registracija</button>
+        <button type="button" class="auth-tab active" data-mode="guest" onclick="selectAuthMode('guest')">Gost</button>
+        <button type="button" class="auth-tab" data-mode="login" onclick="selectAuthMode('login')">Prijava</button>
+        <button type="button" class="auth-tab" data-mode="register" onclick="selectAuthMode('register')">Registracija</button>
       </div>
 
       <div class="form-group">
-        <label for="loginName">Nadimak</label>
-        <input id="loginName" class="login-input" type="text" maxlength="20" placeholder="Upiši svoj nadimak..." autocomplete="off" />
+        <label class="form-label" for="loginName">Nadimak</label>
+        <input type="text" id="loginName" class="login-input" maxlength="20" placeholder="Upiši nadimak..." autocomplete="off" oninput="checkPassVisibility()" onkeydown="if(event.key==='Enter') submitLogin()" />
       </div>
 
-      <div class="form-group" id="loginPassGroup" style="display:none;">
-        <label for="loginPass" id="loginPassLabel">Lozinka</label>
-        <input id="loginPass" class="login-input" type="password" maxlength="40" placeholder="Upiši lozinku..." />
+      <div class="form-group" id="loginPassGroup">
+        <label class="form-label" for="loginPass" id="loginPassLabel">Lozinka</label>
+        <input type="password" id="loginPass" class="login-input" maxlength="40" placeholder="Upiši lozinku..." onkeydown="if(event.key==='Enter') submitLogin()" />
       </div>
 
       <div class="form-group">
-        <label>Odaberi boju nadimka</label>
-        <div id="loginColorGrid" class="color-grid"></div>
+        <label class="form-label">Boja nadimka:</label>
+        <div class="color-grid" id="loginColorGrid"></div>
       </div>
 
-      <div id="authError" class="auth-error"></div>
-
-      <button type="button" id="btnJoinChat" class="btn-join" onclick="submitJoin()">Uđi u chat</button>
+      <button type="button" class="btn-join" onclick="submitLogin()">Uđi u chat</button>
+      <div id="loginError"></div>
     </div>
   </div>
 
-  <!-- ==================== 2. GLAVNI CHAT EKRAN ==================== -->
-  <div id="chatScreen">
-    <header class="top-header">
-      <div class="header-row-top">
-        <div class="header-tools">
-          <button type="button" class="tool-btn" onclick="openModal('statusModal')">💬 Status</button>
-          <button type="button" class="tool-btn" onclick="openModal('colorModal')">🎨 Boja</button>
-          <button type="button" class="tool-btn" id="btnThemeToggle" onclick="toggleTheme()">☀️ Tema</button>
-          <button type="button" class="tool-btn" id="btnSoundToggle" onclick="toggleSound()">🔔 Zvuk</button>
-          <button type="button" class="tool-btn mod-only" id="btnPinNotice" style="display:none;" onclick="openPinModal()">📌 Obavijest</button>
-          <button type="button" class="tool-btn danger admin-only" id="btnClearRoom" style="display:none;" onclick="clearRoomConfirm()">🧹 Očisti</button>
-          <button type="button" class="tool-btn admin-btn admin-only" id="btnAdminPanel" style="display:none;" onclick="openModal('adminModal')">👑 Admin</button>
-        </div>
-
-        <div class="header-tools">
-          <button type="button" class="tool-btn" id="btnMobileUsers" onclick="toggleMobileUsers()">👥 Online (<span id="onlineCountTop">0</span>)</button>
-          <button type="button" class="tool-btn danger" onclick="logoutChat()">Odjava</button>
-        </div>
+  <!-- ================= CHAT APP ================= -->
+  <div id="chatApp">
+    <div class="topbar">
+      <div class="topbar-right">
+        <button type="button" class="top-btn" onclick="openStatusModal()">Status</button>
+        <button type="button" class="top-btn" onclick="openColorModal()">Boja</button>
+        <button type="button" class="top-btn" id="btnTheme" onclick="toggleTheme()">☀️</button>
+        <button type="button" class="top-btn" id="btnSound" onclick="toggleSound()">🔔</button>
+        <button type="button" class="top-btn mod-only" id="btnPinNotice" style="display:none;" onclick="openPinModal()">📌</button>
+        <button type="button" class="top-btn warn admin-only" id="btnClearRoom" style="display:none;" onclick="clearRoomConfirm()">Očisti</button>
+        <button type="button" class="top-btn admin-only" id="btnAdminPanel" style="display:none;" onclick="openAdminModal()">👑 Admin</button>
+        <button type="button" class="top-btn danger" onclick="logoutChat()">Odjava</button>
+        <button type="button" class="top-btn" id="btnToggleUsers" style="display:none;" onclick="toggleMobileUsers()">👥 <span id="mobUserCount">0</span></button>
       </div>
-
-      <div class="tabs-bar" id="roomTabsBar">
-        <button type="button" class="room-tab active" data-room="main" onclick="switchRoom('main')">🏠 Glavna soba</button>
+      <div class="topbar-left" id="roomTabs">
+        <button type="button" class="room-tab active" data-room="main" onclick="switchRoom('main')">Glavna soba</button>
       </div>
-    </header>
-
-    <!-- Prikvačena obavijest (skrivena dok nije zadana) -->
-    <div id="pinnedNoticeBar" style="display:none;">
-      <span id="pinnedNoticeText"></span>
-      <button type="button" class="pin-close-btn mod-only" id="btnRemovePinBar" style="display:none;" onclick="clearPinnedNotice()">✕</button>
     </div>
 
-    <!-- YouTube mini player -->
-    <div id="ytPlayerBar" style="display:none;">
-      <iframe id="ytPlayerFrame" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-      <button type="button" class="tool-btn danger" onclick="closeYtPlayer()">✕ Zatvori video</button>
+    <!-- Prikvačena obavijest (skrivena dok nije zadana) -->
+    <div id="pinnedNoticeBar">
+      <span id="pinnedNoticeText"></span>
+      <button type="button" class="top-btn mod-only" id="btnClosePinned" style="display:none; padding:2px 7px;" onclick="clearPinnedNotice()">✕</button>
     </div>
 
     <div class="chat-body">
       <div class="messages-wrap">
-        <div id="messagesArea" class="messages-area"></div>
-
-        <div class="bottom-composer">
-          <div id="replyBar" style="display:none;">
-            <span id="replyBarText"></span>
-            <button type="button" class="msg-act-btn" onclick="cancelReply()">✕</button>
+        <div id="ytPlayerBox">
+          <div style="display:flex; justify-content:space-between; align-items:center; max-width:420px; margin:0 auto 4px;">
+            <span style="font-size:12px; color:#94a3b8;">YouTube Player</span>
+            <button type="button" class="mini-btn" onclick="closeYtPlayer()">✕ Zatvori video</button>
           </div>
+          <div id="ytFrameWrap"></div>
+        </div>
 
-          <div class="quick-emojis" id="quickEmojiBar"></div>
+        <div id="messagesContainer"></div>
 
-          <div class="input-row">
-            <button type="button" class="icon-action-btn" title="Svi emotikoni" onclick="openModal('emojiModal')">😊</button>
-            <button type="button" class="icon-action-btn" title="Pošalji sliku" onclick="document.getElementById('imgFileInput').click()">📷</button>
-            <input type="file" id="imgFileInput" accept="image/*" style="display:none;" onchange="handleImageUpload(event)" />
-            <button type="button" class="icon-action-btn" id="btnVoiceRec" title="Glasovna poruka" onclick="toggleVoiceRecord()">🎤</button>
-            <input type="text" id="msgInput" maxlength="1000" placeholder="Napiši poruku, @ime ili zalijepi YouTube link..." autocomplete="off" />
-            <button type="button" class="btn-send" onclick="sendMessage()">Pošalji</button>
-          </div>
+        <div id="replyBar">
+          <span id="replyBarText"></span>
+          <button type="button" class="msg-act-btn" onclick="cancelReply()">✕</button>
+        </div>
+
+        <div class="emoji-strip" id="quickEmojiBar"></div>
+
+        <div class="input-bar">
+          <button type="button" class="icon-btn" title="Smajlići" onclick="openEmojiModal()">😊</button>
+          <button type="button" class="icon-btn" title="Pošalji sliku" onclick="document.getElementById('imgFileInput').click()">📷</button>
+          <input type="file" id="imgFileInput" accept="image/*" style="display:none;" onchange="handleImageUpload(event)" />
+          <button type="button" class="icon-btn" id="btnVoice" title="Glasovna poruka" onclick="toggleVoiceRecord()">🎤</button>
+          <input type="text" id="msgInput" maxlength="1000" placeholder="Napiši poruku, @ime ili zalijepi link..." onkeydown="if(event.key==='Enter') sendMessage()" />
+          <button type="button" id="btnSend" onclick="sendMessage()">Pošalji</button>
         </div>
       </div>
 
-      <aside class="users-sidebar" id="usersSidebar">
-        <div class="sidebar-header">
-          <span>👥 Online (<span id="onlineCountSide">0</span>)</span>
-          <button type="button" class="msg-act-btn" onclick="toggleMobileUsers()">✕</button>
+      <div class="sidebar" id="usersSidebar">
+        <div class="sidebar-head">
+          <span>Online (<span id="onlineCount">0</span>)</span>
+          <button type="button" class="mini-btn" onclick="toggleMobileUsers()">✕</button>
         </div>
-        <div class="users-list" id="usersList"></div>
-      </aside>
+        <div id="userList"></div>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== 3. MODALNI PROZORI ==================== -->
-  <!-- Modal: Emotikoni -->
-  <div id="emojiModal" class="modal-backdrop" onclick="backdropClose(event, 'emojiModal')">
-    <div class="modal-box">
+  <!-- ================= MODALS ================= -->
+  <!-- Status Modal -->
+  <div class="modal-backdrop" id="statusModal" onclick="if(event.target===this) closeModal('statusModal')">
+    <div class="modal-card">
       <div class="modal-head">
-        <span>😊 Odaberi smajlić</span>
-        <button type="button" class="msg-act-btn" onclick="closeModal('emojiModal')">✕</button>
+        <span>Moj status</span>
+        <button type="button" class="mini-btn" onclick="closeModal('statusModal')">✕</button>
       </div>
-      <div class="modal-body">
-        <div class="emoji-picker-grid" id="fullEmojiGrid"></div>
+      <input type="text" id="statusInput" class="login-input" maxlength="40" placeholder="Kratka poruka ispod nadimka..." />
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button type="button" class="btn-join" style="margin:0;" onclick="saveStatus()">Spremi</button>
+        <button type="button" class="top-btn" onclick="document.getElementById('statusInput').value=''; saveStatus();">Obriši</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal: Status -->
-  <div id="statusModal" class="modal-backdrop" onclick="backdropClose(event, 'statusModal')">
-    <div class="modal-box">
+  <!-- Color Modal -->
+  <div class="modal-backdrop" id="colorModal" onclick="if(event.target===this) closeModal('colorModal')">
+    <div class="modal-card">
       <div class="modal-head">
-        <span>💬 Moj status</span>
-        <button type="button" class="msg-act-btn" onclick="closeModal('statusModal')">✕</button>
+        <span>Odaberi boju nadimka</span>
+        <button type="button" class="mini-btn" onclick="closeModal('colorModal')">✕</button>
       </div>
-      <div class="modal-body">
-        <select id="statusPreset" class="login-input" onchange="applyStatusPreset()">
-          <option value="">-- Odaberi brzi status --</option>
-          <option value="🟢 Dostupan/na">🟢 Dostupan/na</option>
-          <option value="☕ Na kavi">☕ Na kavi</option>
-          <option value="🎵 Slušam glazbu">🎵 Slušam glazbu</option>
-          <option value="🚗 U vožnji">🚗 U vožnji</option>
-          <option value="💤 Odsutan/na">💤 Odsutan/na</option>
-        </select>
-        <input type="text" id="statusCustomInput" class="login-input" maxlength="40" placeholder="Ili upiši kratku poruku ispod nadimka..." />
-        <button type="button" class="btn-join" onclick="saveStatus()">Spremi status</button>
-      </div>
+      <div class="color-grid" id="modalColorGrid"></div>
     </div>
   </div>
 
-  <!-- Modal: Boja nadimka -->
-  <div id="colorModal" class="modal-backdrop" onclick="backdropClose(event, 'colorModal')">
-    <div class="modal-box">
+  <!-- Pin Notice Modal -->
+  <div class="modal-backdrop" id="pinModal" onclick="if(event.target===this) closeModal('pinModal')">
+    <div class="modal-card">
       <div class="modal-head">
-        <span>🎨 Boja nadimka</span>
-        <button type="button" class="msg-act-btn" onclick="closeModal('colorModal')">✕</button>
+        <span>📌 Prikvačena obavijest</span>
+        <button type="button" class="mini-btn" onclick="closeModal('pinModal')">✕</button>
       </div>
-      <div class="modal-body">
-        <div id="modalColorGrid" class="color-grid"></div>
+      <input type="text" id="pinInput" class="login-input" maxlength="220" placeholder="Upiši obavijest za vrh glavne sobe..." />
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button type="button" class="btn-join" style="margin:0;" onclick="savePinnedNotice()">Spremi obavijest</button>
+        <button type="button" class="top-btn danger" onclick="clearPinnedNotice()">Ukloni</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal: Prikvačena obavijest -->
-  <div id="pinModal" class="modal-backdrop" onclick="backdropClose(event, 'pinModal')">
-    <div class="modal-box">
+  <!-- Emoji Modal -->
+  <div class="modal-backdrop" id="emojiModal" onclick="if(event.target===this) closeModal('emojiModal')">
+    <div class="modal-card" style="max-width:480px;">
       <div class="modal-head">
-        <span>📌 Prikvačena obavijest na vrhu sobe</span>
-        <button type="button" class="msg-act-btn" onclick="closeModal('pinModal')">✕</button>
+        <span>Odaberi smajlić</span>
+        <button type="button" class="mini-btn" onclick="closeModal('emojiModal')">✕</button>
       </div>
-      <div class="modal-body">
-        <input type="text" id="pinNoticeInput" class="login-input" maxlength="220" placeholder="Upiši obavijest dobrodošlice ili pravilo..." />
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn-join" style="flex:1;" onclick="savePinnedNotice()">Spremi obavijest</button>
-          <button type="button" class="tool-btn danger" onclick="clearPinnedNotice()">Ukloni</button>
-        </div>
-      </div>
+      <div id="fullEmojiGrid" style="display:grid; grid-template-columns:repeat(8, 1fr); gap:6px; font-size:22px; text-align:center;"></div>
     </div>
   </div>
 
-  <!-- Modal: Admin Panel -->
-  <div id="adminModal" class="modal-backdrop" onclick="backdropClose(event, 'adminModal')">
-    <div class="modal-box">
+  <!-- Admin Panel Modal -->
+  <div class="modal-backdrop" id="adminModal" onclick="if(event.target===this) closeModal('adminModal')">
+    <div class="modal-card" style="max-width:500px;">
       <div class="modal-head">
         <span>👑 Admin Panel</span>
-        <button type="button" class="msg-act-btn" onclick="closeModal('adminModal')">✕</button>
+        <button type="button" class="mini-btn" onclick="closeModal('adminModal')">✕</button>
       </div>
-      <div class="modal-body">
-        <div class="admin-section">
-          <h4>🔑 Promjena Admin lozinke</h4>
-          <div style="display:flex; gap:6px;">
-            <input type="password" id="newAdminPassInput" class="login-input" placeholder="Nova lozinka (min 4 znaka)..." />
-            <button type="button" class="tool-btn admin-btn" onclick="changeAdminPass()">Spremi</button>
-          </div>
+      <div class="form-group">
+        <label class="form-label">Promijeni Admin lozinku</label>
+        <div style="display:flex; gap:6px;">
+          <input type="password" id="newAdminPass" class="login-input" placeholder="Nova lozinka..." />
+          <button type="button" class="top-btn" onclick="changeAdminPass()">Spremi</button>
         </div>
-
-        <div class="admin-section">
-          <h4>🛡️ Moderatori</h4>
-          <div id="adminModsList"></div>
-        </div>
-
-        <div class="admin-section">
-          <h4>📋 Registrirani članovi</h4>
-          <div id="adminRegList"></div>
-        </div>
-
-        <div class="admin-section">
-          <h4>⛔ Banovani nadimci i IP adrese</h4>
-          <div id="adminBanList"></div>
-        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">🛡️ Moderatori</label>
+        <div id="adminModsList" style="font-size:13px; color:var(--text-muted);">Nema imenovanih moderatora.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Registrirani članovi</label>
+        <div id="adminRegList" style="font-size:13px; color:var(--text-muted);">Nema registriranih članova.</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Banovani nadimci i IP adrese</label>
+        <div id="adminBanList" style="font-size:13px; color:var(--text-muted);">Nema banova.</div>
       </div>
     </div>
   </div>
 
-  <!-- Modal: Pregled slike -->
-  <div id="imgPreviewModal" class="modal-backdrop" onclick="closeModal('imgPreviewModal')">
+  <!-- Image Preview Modal -->
+  <div class="modal-backdrop" id="imgPreviewModal" onclick="closeModal('imgPreviewModal')">
     <img id="imgPreviewFull" src="" alt="Slika" style="max-width:94vw; max-height:90vh; border-radius:12px;" />
   </div>
 
+  <script>
+    // Osigurava trenutni prikaz polja za lozinku čim se upiše Admin ili odabere Prijava/Registracija
+    window.currentAuthMode = 'guest';
+    function selectAuthMode(mode) {
+      window.currentAuthMode = mode;
+      document.querySelectorAll('.auth-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.mode === mode);
+      });
+      checkPassVisibility();
+    }
+    function checkPassVisibility() {
+      const nameVal = (document.getElementById('loginName').value || '').trim().toLowerCase();
+      const passGroup = document.getElementById('loginPassGroup');
+      const passLabel = document.getElementById('loginPassLabel');
+      if (nameVal === 'admin') {
+        passGroup.style.display = 'block';
+        passLabel.textContent = 'Admin lozinka';
+      } else if (window.currentAuthMode === 'login' || window.currentAuthMode === 'register') {
+        passGroup.style.display = 'block';
+        passLabel.textContent = window.currentAuthMode === 'register' ? 'Nova lozinka (min. 4 znaka)' : 'Lozinka';
+      } else {
+        passGroup.style.display = 'none';
+      }
+    }
+  </script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=8.1"></script>
+  <script src="/app.js?v=8.0.1"></script>
 </body>
 </html>
