@@ -33,32 +33,6 @@ function toggleTheme() {
   if (btnT) btnT.textContent = isLight ? '🌙' : '☀️';
 }
 
-function scrollActiveRoomToBottom() {
-  const box = document.getElementById('room-' + activeRoom);
-  if (box) {
-    box.scrollTop = box.scrollHeight;
-  }
-}
-
-// Stabilan prikaz u PVT-u i glavnoj sobi kada se na mobitelu otvori tipkovnica
-if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', () => {
-    const chat = document.getElementById('chatScreen');
-    if (chat && chat.style.display === 'flex') {
-      chat.style.height = window.visualViewport.height + 'px';
-      window.scrollTo(0, 0);
-      setTimeout(scrollActiveRoomToBottom, 50);
-    }
-  });
-}
-
-document.getElementById('msgInput')?.addEventListener('focus', () => {
-  setTimeout(() => {
-    window.scrollTo(0, 0);
-    scrollActiveRoomToBottom();
-  }, 150);
-});
-
 function renderColorGrid(containerId, onPick) {
   const box = document.getElementById(containerId);
   if (!box) return;
@@ -102,16 +76,18 @@ function initEmojis() {
   const pBody = document.getElementById('emojiPopBody');
   if (!qBox || !pBody) return;
   const isMobile = window.innerWidth <= 700;
-  const listToShow = isMobile ? QUICK_EMOJIS.slice(0, 9) : QUICK_EMOJIS;
+  const listToShow = isMobile ? QUICK_EMOJIS.slice(0, 8) : QUICK_EMOJIS;
 
   listToShow.forEach(e => {
     const b = document.createElement('button');
+    b.type = 'button';
     b.className = 'em-btn'; b.textContent = e;
     b.onclick = () => addEmoji(e);
     qBox.appendChild(b);
   });
   const more = document.createElement('button');
-  more.className = 'em-more'; more.textContent = '😊 Više';
+  more.type = 'button';
+  more.className = 'em-more'; more.textContent = '😊 Više (300+)';
   more.onclick = e => { e.stopPropagation(); document.getElementById('emojiPopup')?.classList.toggle('open'); };
   qBox.appendChild(more);
 
@@ -122,6 +98,7 @@ function initEmojis() {
     grid.className = 'em-cat-grid';
     cat.list.forEach(e => {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'em-btn'; b.textContent = e;
       b.onclick = () => addEmoji(e);
       grid.appendChild(b);
@@ -176,7 +153,7 @@ function setMode(mode, btn) {
   if (mode === 'admin' && name && !name.value) name.value = 'Admin';
 }
 
-// PRIKVAČENA OBAVIJEST (SKRIVENA DOK SE NE ZADA I VIDLJIVA SAMO U GLAVNOJ SOBI)
+// PRIKVAČENA OBAVIJEST (SKRIVENA DOK SE NE ZADA, TOČNO ŠIRINE MAIN PROZORA)
 function extractNoticeText(raw) {
   if (!raw) return '';
   if (typeof raw === 'string') {
@@ -198,7 +175,7 @@ function applyPinnedNotice(raw) {
     txt.textContent = currentPinnedNotice;
     bar.style.display = 'flex';
   } else {
-    txt.textContent = currentPinnedNotice || '';
+    txt.textContent = currentPinnedNotice;
     bar.style.display = 'none';
   }
 }
@@ -215,6 +192,7 @@ function savePinnedNotice() {
   if (!me || (!me.isAdmin && !me.isMod)) return;
   const inp = document.getElementById('inpPinNotice');
   const text = inp ? inp.value.trim().slice(0, 220) : '';
+  applyPinnedNotice(text);
   socket.emit('setPinnedNotice', text);
   const pm = document.getElementById('pinModal');
   if (pm) pm.style.display = 'none';
@@ -222,6 +200,7 @@ function savePinnedNotice() {
 
 function clearPinnedNotice() {
   if (!me || (!me.isAdmin && !me.isMod)) return;
+  applyPinnedNotice('');
   socket.emit('setPinnedNotice', '');
   const inp = document.getElementById('inpPinNotice');
   if (inp) inp.value = '';
@@ -267,9 +246,7 @@ function enterChat() {
     selectedColor = me.color || selectedColor;
     sessionStorage.setItem('chatUser', JSON.stringify(me));
     document.getElementById('loginScreen').style.display = 'none';
-    const chat = document.getElementById('chatScreen');
-    chat.style.display = 'flex';
-    if (window.visualViewport) chat.style.height = window.visualViewport.height + 'px';
+    document.getElementById('chatScreen').style.display = 'flex';
     updateRoleUI();
     applyPinnedNotice(res.pinnedNotice);
     renderMainHistory(res.history || res.mainHistory);
@@ -294,6 +271,35 @@ document.getElementById('msgInput')?.addEventListener('keydown', e => {
   else if (activeRoom !== 'main') {
     socket.emit('typing', { toName: activeRoom.replace('pvt-', '') });
   }
+});
+
+// STABILAN PRIKAZ NA MOBITELU PRI OTVARANJU TIPKOVNICE (PVT I MAIN)
+function scrollActiveRoomToBottom() {
+  const box = document.getElementById('room-' + activeRoom);
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+function syncMobileViewport() {
+  if (!window.visualViewport) return;
+  const vh = window.visualViewport.height;
+  document.documentElement.style.height = vh + 'px';
+  document.body.style.height = vh + 'px';
+  const chat = document.getElementById('chatScreen');
+  if (chat && chat.style.display !== 'none') {
+    chat.style.height = vh + 'px';
+    window.scrollTo(0, 0);
+    setTimeout(scrollActiveRoomToBottom, 50);
+  }
+}
+
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', syncMobileViewport);
+  window.visualViewport.addEventListener('scroll', () => window.scrollTo(0, 0));
+}
+
+document.getElementById('msgInput')?.addEventListener('focus', () => {
+  setTimeout(scrollActiveRoomToBottom, 120);
+  setTimeout(scrollActiveRoomToBottom, 350);
 });
 
 socket.on('connect', () => {
@@ -433,10 +439,7 @@ function openRoom(roomId) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
 
   const box = document.getElementById('room-' + roomId);
-  if (box) {
-    box.classList.add('active');
-    setTimeout(() => { box.scrollTop = box.scrollHeight; }, 30);
-  }
+  if (box) { box.classList.add('active'); box.scrollTop = box.scrollHeight; }
 
   if (roomId === 'main') {
     const t = document.getElementById('tabMain');
@@ -479,9 +482,9 @@ function setReply(author, previewText) {
     text: cleanPreview,
     snippet: cleanPreview
   };
-  let bar = document.getElementById('replyBar');
+  const bar = document.getElementById('replyBar');
   if (bar) {
-    bar.innerHTML = `<span>↩️ Odgovor za <b>${escHtml(currentReply.author)}</b>: "${escHtml(currentReply.text)}"</span><button onclick="cancelReply()" title="Odustani">✕</button>`;
+    bar.innerHTML = `<span>↩️ Odgovor za <b>${escHtml(currentReply.author)}</b>: "${escHtml(currentReply.text)}"</span><button type="button" onclick="cancelReply()" title="Odustani">✕</button>`;
     bar.style.display = 'flex';
   }
   document.getElementById('msgInput')?.focus();
@@ -516,7 +519,7 @@ function sendMsg() {
   }
   inp.value = '';
   cancelReply();
-  setTimeout(scrollActiveRoomToBottom, 50);
+  setTimeout(scrollActiveRoomToBottom, 40);
 }
 
 function mentionUser(name) {
@@ -527,6 +530,7 @@ function mentionUser(name) {
 
 socket.on('sys', text => {
   const box = document.getElementById('room-main');
+  if (!box) return;
   const div = document.createElement('div');
   div.className = 'sys-msg';
   div.textContent = text;
@@ -535,15 +539,19 @@ socket.on('sys', text => {
 });
 
 socket.on('clearMain', adminName => {
-  document.getElementById('room-main').innerHTML = `<div class="sys-msg">🧹 Admin 👑 ${escHtml(adminName)} je očistio/la glavnu sobu.</div>`;
+  const box = document.getElementById('room-main');
+  if (box) {
+    box.innerHTML = `<div class="sys-msg">🧹 Admin 👑 ${escHtml(adminName || 'Admin')} je očistio/la glavnu sobu.</div>`;
+  }
 });
 
 function renderPubMessage(data, silent = false) {
   const box = document.getElementById('room-main');
+  if (!box) return;
   const isMine = me && data.from.toLowerCase() === me.name.toLowerCase();
   const isMentioned = me && !isMine && data.html.toLowerCase().includes('@' + me.name.toLowerCase());
-  const canDeleteMedia = isMine || me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod);
 
+  const canDeleteMedia = isMine || me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod);
   const div = document.createElement('div');
   div.className = 'msg' + (isMentioned ? ' mentioned' : '') + (canDeleteMedia ? ' can-del-img' : '');
   if (data.msgId) div.setAttribute('data-row-msgid', data.msgId);
@@ -572,7 +580,6 @@ function renderPubMessage(data, silent = false) {
   repBtn.onclick = () => setReply(data.from, preview);
   actionsSpan.appendChild(repBtn);
 
-  // Admin može brisati sve; Moderator može brisati svoje i poruke običnih korisnika (ne Admina i drugih Modova)
   const canDeleteThis = me?.isAdmin || (me?.isMod && (isMine || (!data.isAdmin && !data.isMod)));
   if (canDeleteThis && data.msgId) {
     const delBtn = document.createElement('button');
@@ -614,6 +621,7 @@ function renderPvtMessage(data, silent = false) {
   const partner = isMine ? data.toName : data.fromName;
   const roomId = ensurePvtRoom(partner);
   const box = document.getElementById('room-' + roomId);
+  if (!box) return;
 
   const div = document.createElement('div');
   div.className = 'msg' + ((isMine || me?.isAdmin) ? ' can-del-img' : '');
@@ -922,9 +930,9 @@ function renderUsers() {
       adm.className = 'adm-mini';
       const mAct = u.isMuted ? 'unmute' : 'mute';
       const mLbl = u.isMuted ? 'Unmute' : 'Mute';
-      let btnsHtml = `<button class="mute" onclick="admAct('${mAct}','${escAttr(u.name)}')">${mLbl}</button><button onclick="admAct('kick','${escAttr(u.name)}')">Kick</button>`;
+      let btnsHtml = `<button type="button" class="mute" onclick="admAct('${mAct}','${escAttr(u.name)}')">${mLbl}</button><button type="button" onclick="admAct('kick','${escAttr(u.name)}')">Kick</button>`;
       if (canAdminControl) {
-        btnsHtml += `<button class="ban" onclick="admAct('ban','${escAttr(u.name)}')">Ban</button>`;
+        btnsHtml += `<button type="button" class="ban" onclick="admAct('ban','${escAttr(u.name)}')">Ban</button>`;
       }
       adm.innerHTML = btnsHtml;
       item.appendChild(adm);
@@ -945,7 +953,9 @@ function closeMini() {
 }
 
 function clearMainRoom() {
-  if (confirm('Obrisati sve poruke u glavnoj sobi za sve korisnike?')) socket.emit('clearMain');
+  if (!me || !me.isAdmin) return;
+  if (!confirm('Obrisati sve poruke u glavnoj sobi za sve korisnike?')) return;
+  socket.emit('clearMain');
 }
 
 function openAdminModal() {
@@ -990,7 +1000,7 @@ socket.on('adminData', data => {
     arr.forEach(n => {
       const r = document.createElement('div');
       r.className = 'adm-row';
-      r.innerHTML = `<span>${escHtml(n)}</span><button onclick="admAct('${actType}','${escAttr(n)}')">${label}</button>`;
+      r.innerHTML = `<span>${escHtml(n)}</span><button type="button" onclick="admAct('${actType}','${escAttr(n)}')">${label}</button>`;
       el.appendChild(r);
     });
   };

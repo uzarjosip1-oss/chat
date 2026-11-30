@@ -24,19 +24,17 @@ const COLORS = [
   '#f9e2af', '#a6e3a1', '#fab387', '#cba6f7', '#94e2d5', '#bac2de'
 ];
 
-// Trajni podaci
 let store = {
-  registered: {}, // lowerName -> { name, pass, color }
-  moderators: [], // [lowerName]
-  banned: [],     // [lowerName]
-  muted: [],      // [lowerName]
-  kicked: {},     // lowerName -> expireTs
+  registered: {},
+  moderators: [],
+  banned: [],
+  muted: [],
+  kicked: {},
   pinnedNotice: ''
 };
 
-// Povijest poruka u memoriji (zadnjih 100 po sobi)
 let mainHistory = [];
-let pvtHistory = {}; // "nameA__nameB" -> [msgObj]
+let pvtHistory = {};
 
 function normalizeNotice(val) {
   if (!val) return '';
@@ -135,10 +133,9 @@ function saveStore() {
 loadLocalStore();
 loadGistStore();
 
-// Aktivni korisnici i grace period za mobitele
-const usersBySocket = new Map(); // socket.id -> userObj
-const sessionsByToken = new Map(); // token -> { userObj, timer }
-const floodTracker = new Map(); // lowerName -> { lastText, lastMedia }
+const usersBySocket = new Map();
+const sessionsByToken = new Map();
+const floodTracker = new Map();
 
 function getPvtKey(a, b) {
   return [String(a || '').toLowerCase(), String(b || '').toLowerCase()].sort().join('__');
@@ -179,7 +176,6 @@ function broadcastUsers() {
       statusText: u.statusText || ''
     });
   }
-  // Admin uvijek prvi, zatim Moderatori, zatim ostali
   list.sort((a, b) => {
     if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
     if (a.isMod !== b.isMod) return a.isMod ? -1 : 1;
@@ -285,7 +281,6 @@ function checkFlood(user, isMedia) {
   return true;
 }
 
-// Rute za datoteke i PWA
 app.get('/ping', (req, res) => res.status(200).send('pong'));
 
 app.get('/manifest.json', (req, res) => {
@@ -467,13 +462,14 @@ io.on('connection', socket => {
     broadcastUsers();
   });
 
-  // Prikvačena obavijest (Admin i Moderator)
-  socket.on('setPinnedNotice', rawText => {
+  // PRIKVAČENA OBAVIJEST (Admin i Moderator)
+  socket.on('setPinnedNotice', (rawText, cb) => {
     const u = usersBySocket.get(socket.id);
-    if (!u || (!u.isAdmin && !u.isMod)) return;
+    if (!u || (!u.isAdmin && !u.isMod)) return cb?.({ ok: false });
     store.pinnedNotice = normalizeNotice(rawText).slice(0, 220);
     saveStore();
     io.emit('pinnedNotice', store.pinnedNotice);
+    cb?.({ ok: true, pinnedNotice: store.pinnedNotice });
   });
 
   socket.on('pubMsg', payload => {
@@ -681,7 +677,6 @@ io.on('connection', socket => {
     }
   });
 
-  // Brisanje poruke (Admin sve, Moderator svoje i poruke običnih korisnika - nikad Admina/drugih Modova)
   socket.on('deleteMsg', payload => {
     const u = usersBySocket.get(socket.id);
     if (!u || (!u.isAdmin && !u.isMod)) return;
@@ -748,12 +743,13 @@ io.on('connection', socket => {
     }
   });
 
-  // Čišćenje glavne sobe (isključivo Admin)
-  socket.on('clearMain', () => {
+  // ČIŠĆENJE GLAVNE SOBE (isključivo Admin)
+  socket.on('clearMain', (cb) => {
     const u = usersBySocket.get(socket.id);
-    if (!u || !u.isAdmin) return;
+    if (!u || !u.isAdmin) return cb?.({ ok: false });
     mainHistory = [];
     io.emit('clearMain', u.name);
+    cb?.({ ok: true });
   });
 
   socket.on('typing', payload => {
@@ -771,7 +767,6 @@ io.on('connection', socket => {
     sendAdminData(socket);
   });
 
-  // Admin i Moderator radnje (uz strogu zaštitu Admina!)
   socket.on('adminAction', payload => {
     const u = usersBySocket.get(socket.id);
     if (!u || (!u.isAdmin && !u.isMod)) return;
@@ -779,10 +774,7 @@ io.on('connection', socket => {
     const targetName = String(payload?.name || '').trim();
     const lower = targetName.toLowerCase();
 
-    // Nitko nikada ne može dirati Admina niti samog sebe
     if (!lower || lower === 'admin' || lower === u.name.toLowerCase()) return;
-
-    // Moderator ne može dirati drugog Moderatora
     if (!u.isAdmin && isUserMod(lower)) return;
 
     const actorTitle = u.isAdmin ? `Admin 👑 ${u.name}` : `Moderator 🛡️ ${u.name}`;
@@ -890,5 +882,5 @@ io.on('connection', socket => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Balkanci Chat v7.6 pokrenut na portu ${PORT}`);
+  console.log(`Balkanci Chat v7.7 pokrenut na portu ${PORT}`);
 });
