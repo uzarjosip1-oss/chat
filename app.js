@@ -1,4 +1,5 @@
 const socket = io({ reconnection: true, reconnectionDelay: 500, reconnectionDelayMax: 3000 });
+
 const COLORS = [
   '#ff3b30', '#2ecc71', '#3498db', '#f1c40f', '#ff8c00', '#9b59b6',
   '#ff4da6', '#00d2d3', '#ffffff', '#27ae60', '#f38ba8', '#89b4fa',
@@ -104,6 +105,7 @@ function closeEmojiPopup() {
   const pop = document.getElementById('emojiPopup');
   if (pop) pop.classList.remove('open');
 }
+
 document.addEventListener('click', e => {
   const wrap = document.getElementById('emojiWrap');
   if (wrap && !wrap.contains(e.target)) closeEmojiPopup();
@@ -171,9 +173,9 @@ function enterChat() {
   });
 }
 
-document.getElementById('inpName').addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
-document.getElementById('inpPass').addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
-document.getElementById('msgInput').addEventListener('keydown', e => {
+document.getElementById('inpName')?.addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
+document.getElementById('inpPass')?.addEventListener('keydown', e => { if (e.key === 'Enter') enterChat(); });
+document.getElementById('msgInput')?.addEventListener('keydown', e => {
   if (e.key === 'Enter') sendMsg();
   else if (activeRoom !== 'main') {
     socket.emit('typing', { toName: activeRoom.replace('pvt-', '') });
@@ -298,8 +300,7 @@ function ensurePvtRoom(partnerName) {
 function openRoom(roomId) {
   if (roomId === 'main' && activeRoom === 'main') { toggleSidebarWidth(); return; }
   activeRoom = roomId;
-  const tb = document.getElementById('typingBar');
-  if (tb) tb.style.display = 'none';
+  document.getElementById('typingBar').style.display = 'none';
   closeEmojiPopup();
 
   document.querySelectorAll('.room-box').forEach(r => r.classList.remove('active'));
@@ -314,7 +315,11 @@ function openRoom(roomId) {
     t.textContent = 'Glavna soba';
   } else {
     const t = document.getElementById('tab-' + roomId);
-    if (t) { t.classList.add('active'); t.classList.remove('unread'); }
+    if (t) {
+      t.classList.add('active');
+      t.classList.remove('unread');
+      t.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
     pvtUnread.delete(roomId.replace('pvt-', '').toLowerCase());
     renderUsers();
   }
@@ -408,8 +413,7 @@ function renderPvtMessage(data, silent = false) {
   if (!silent) {
     if (!isMine) {
       playPing(true);
-      const tb = document.getElementById('typingBar');
-      if (tb) tb.style.display = 'none';
+      document.getElementById('typingBar').style.display = 'none';
     }
     if (activeRoom === roomId) {
       box.scrollTop = box.scrollHeight;
@@ -431,15 +435,14 @@ socket.on('msgDeleted', data => {
 socket.on('typing', data => {
   if (activeRoom === 'pvt-' + data.fromName) {
     const bar = document.getElementById('typingBar');
-    if (bar) {
-      bar.textContent = `✍️ ${data.fromName} piše...`;
-      bar.style.display = 'block';
-      clearTimeout(typingTimeout);
-      typingTimeout = setTimeout(() => { bar.style.display = 'none'; }, 2000);
-    }
+    bar.textContent = `✍️ ${data.fromName} piše...`;
+    bar.style.display = 'block';
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => { bar.style.display = 'none'; }, 2000);
   }
 });
 
+// SLIKE IZ GALERIJE
 function handleImageSelect(e) {
   const file = e.target.files?.[0];
   if (!file || !me) return;
@@ -484,11 +487,92 @@ socket.on('imgDeleted', data => {
   });
 });
 
+// GLASOVNE PORUKE (DO 20 SEKUNDI)
+let mediaRecorder = null;
+let voiceChunks = [];
+let voiceTimer = null;
+let voiceSeconds = 0;
+
+async function toggleVoiceRecord() {
+  const btn = document.getElementById('voiceBtn');
+  if (!me) return;
+
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    stopVoiceRecord();
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    voiceChunks = [];
+    voiceSeconds = 0;
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+    mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 }) : new MediaRecorder(stream);
+
+    mediaRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) voiceChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(voiceChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const audioData = reader.result;
+        if (!audioData || audioData.length > 450000) {
+          alert('Glasovna poruka je predugačka.');
+          return;
+        }
+        if (activeRoom === 'main') {
+          socket.emit('pubVoice', { audio: audioData });
+        } else {
+          const toName = activeRoom.replace('pvt-', '');
+          const target = onlineUsers.find(u => u.name.toLowerCase() === toName.toLowerCase());
+          socket.emit('pvtVoice', { toId: target?.id, toName, audio: audioData });
+        }
+      };
+      reader.readAsDataURL(blob);
+    };
+
+    mediaRecorder.start();
+    btn.classList.add('recording');
+    btn.textContent = '⏹ 0s';
+    voiceTimer = setInterval(() => {
+      voiceSeconds++;
+      btn.textContent = `⏹ ${voiceSeconds}s`;
+      if (voiceSeconds >= 20) stopVoiceRecord();
+    }, 1000);
+  } catch (err) {
+    alert('Mikrofon nije dostupan ili nije dopušten u pregledniku.');
+  }
+}
+
+function stopVoiceRecord() {
+  clearInterval(voiceTimer);
+  const btn = document.getElementById('voiceBtn');
+  if (btn) { btn.classList.remove('recording'); btn.textContent = '🎤'; }
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    mediaRecorder.stop();
+  }
+}
+
+function deleteVoice(msgId) {
+  if (activeRoom === 'main') {
+    socket.emit('deleteVoice', { room: 'main', msgId });
+  } else {
+    socket.emit('deleteVoice', { room: 'pvt', toName: activeRoom.replace('pvt-', ''), msgId });
+  }
+}
+
+socket.on('voiceDeleted', data => {
+  document.querySelectorAll(`.voice-wrap[data-msgid="${data.msgId}"]`).forEach(el => {
+    el.outerHTML = `<div class="deleted-img-note">🗑️ Glasovna poruka je obrisana.</div>`;
+  });
+});
+
 function openLightbox(src) {
   document.getElementById('lightboxImg').src = src;
   document.getElementById('lightbox').style.display = 'flex';
 }
 
+// KORISNICI I STATUSI
 socket.on('userList', list => { onlineUsers = list; renderUsers(); });
 
 function renderUsers() {
@@ -575,4 +659,4 @@ socket.on('adminData', data => {
 });
 
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
+function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }

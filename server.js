@@ -39,7 +39,6 @@ app.get('/app.js', (req, res) => {
 const users = {};
 let registered = {};
 let banned = new Set();
-let savedColors = {};
 const kicked = {};
 const muted = {};
 const graceTimers = {};
@@ -48,17 +47,31 @@ const MAX_HISTORY = 100;
 let mainHistory = [];
 const pvtHistory = {};
 
+const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+
 function pvtKey(a, b) {
   return [String(a || '').toLowerCase(), String(b || '').toLowerCase()].sort().join('__');
+}
+
+function pushMainHistory(item) {
+  mainHistory.push(item);
+  if (mainHistory.length > MAX_HISTORY) mainHistory.shift();
+}
+
+function pushPvtHistory(a, b, item) {
+  const k = pvtKey(a, b);
+  if (!pvtHistory[k]) pvtHistory[k] = [];
+  pvtHistory[k].push(item);
+  if (pvtHistory[k].length > MAX_HISTORY) pvtHistory[k].shift();
 }
 
 function purgeGuestPvt(guestName) {
   const g = String(guestName || '').toLowerCase();
   if (!g) return;
-  for (const key of Object.keys(pvtHistory)) {
-    const parts = key.split('__');
+  for (const k of Object.keys(pvtHistory)) {
+    const parts = k.split('__');
     if (parts.includes(g)) {
-      delete pvtHistory[key];
+      delete pvtHistory[k];
     }
   }
 }
@@ -66,94 +79,88 @@ function purgeGuestPvt(guestName) {
 async function loadData() {
   try {
     if (GIST_ID && GITHUB_TOKEN) {
-      const r = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
-        headers: { 'Authorization': `token ${GITHUB_TOKEN}`, 'Accept': 'application/vnd.github.v3+json' }
+      const res = await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+        headers: { Authorization: `token ${GITHUB_TOKEN}`, 'User-Agent': 'Balkanci-Chat' }
       });
-      if (r.ok) {
-        const j = await r.json();
-        const raw = j.files?.['chat-data.json']?.content;
+      if (res.ok) {
+        const gist = await res.json();
+        const raw = gist.files?.['chat-data.json']?.content;
         if (raw) {
           const parsed = JSON.parse(raw);
           registered = parsed.registered || {};
           banned = new Set(parsed.banned || []);
-          savedColors = parsed.savedColors || {};
           return;
         }
       }
     }
-  } catch (_) {}
-
-  try {
     if (fs.existsSync(DATA_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
       registered = parsed.registered || {};
       banned = new Set(parsed.banned || []);
-      savedColors = parsed.savedColors || {};
     }
-  } catch (_) {}
+  } catch (e) {
+    console.error('Greška učitavanja podataka:', e.message);
+  }
 }
 
-let saveTimer = null;
-function saveData() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    const payload = JSON.stringify({
-      registered,
-      banned: Array.from(banned),
-      savedColors
-    }, null, 2);
-
-    try { fs.writeFileSync(DATA_FILE, payload, 'utf8'); } catch (_) {}
-
-    if (GIST_ID && GITHUB_TOKEN) {
-      try {
-        await fetch(`https://api.github.com/gists/${GIST_ID}`, {
-          method: 'PATCH',
-          headers: {
-            'Authorization': `token ${GITHUB_TOKEN}`,
-            'Accept': 'application/vnd.github.v3+json',
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ files: { 'chat-data.json': { content: payload } } })
-        });
-      } catch (_) {}
+async function saveData() {
+  const payload = JSON.stringify({ registered, banned: Array.from(banned) }, null, 2);
+  try { fs.writeFileSync(DATA_FILE, payload, 'utf8'); } catch (_) {}
+  if (GIST_ID && GITHUB_TOKEN) {
+    try {
+      await fetch(`https://api.github.com/gists/${GIST_ID}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `token ${GITHUB_TOKEN}`,
+          'Content-Type': 'application/json',
+          'User-Agent': 'Balkanci-Chat'
+        },
+        body: JSON.stringify({ files: { 'chat-data.json': { content: payload } } })
+      });
+    } catch (e) {
+      console.error('Greška spremanja na Gist:', e.message);
     }
-  }, 500);
+  }
 }
 
 loadData();
 
-const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-
-function formatMsg(text, msgId) {
+function formatMsg(rawText, msgId) {
   const placeholders = [];
   const hold = html => {
-    const idx = placeholders.push(html) - 1;
+    const idx = placeholders.length;
+    placeholders.push(html);
     return `%%PH_${idx}%%`;
   };
 
-  let raw = String(text || '');
+  let text = String(rawText || '');
 
-  const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?[^\s]*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[^\s]*)/gi;
-  raw = raw.replace(ytRegex, (_, id) => hold(
+  const ytRegex = /(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?[^\s<]*v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})(?:[^\s<]*)/gi;
+  text = text.replace(ytRegex, (_, id) => hold(
     `<div class="yt-box"><div class="yt-frame"><iframe src="https://www.youtube.com/embed/${id}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div><button class="yt-pin" onclick="pinVideo('${id}')">📌 Mini-player (svira i u PVT)</button></div>`
   ));
 
-  const imgRegex = /(https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp)(?:\?[^\s]*)?)/gi;
-  raw = raw.replace(imgRegex, url => {
-    const safeUrl = esc(url);
-    return hold(`<div class="img-wrap" data-msgid="${msgId}"><img src="${safeUrl}" class="chat-img" onclick="openLightbox(this.src)" loading="lazy" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`);
-  });
+  const imgRegex = /(https?:\/\/[^\s<]+\.(?:jpg|jpeg|png|gif|webp)(?:\?[^\s<]*)?)/gi;
+  text = text.replace(imgRegex, url => hold(
+    `<div class="img-wrap" data-msgid="${msgId}"><img src="${esc(url)}" class="chat-img" onclick="openLightbox(this.src)" loading="lazy" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`
+  ));
 
   const urlRegex = /((?:https?:\/\/|www\.)[^\s<]+)/gi;
-  raw = raw.replace(urlRegex, url => {
-    const href = url.startsWith('http') ? url : 'https://' + url;
-    return hold(`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="chat-link">${esc(url)}</a>`);
+  text = text.replace(urlRegex, match => {
+    let clean = match;
+    let trail = '';
+    while (/[.,!?;:)]$/.test(clean)) {
+      trail = clean.slice(-1) + trail;
+      clean = clean.slice(0, -1);
+    }
+    const href = clean.startsWith('http') ? clean : 'https://' + clean;
+    return hold(`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="chat-link">${esc(clean)}</a>`) + trail;
   });
 
-  let safe = esc(raw);
+  let safe = esc(text);
   safe = safe.replace(/(^|\s)(@[a-zA-Z0-9čćžšđČĆŽŠĐ_-]{1,20})/g, '$1<span class="mention-tag">$2</span>');
   safe = safe.replace(/%%PH_(\d+)%%/g, (_, i) => placeholders[Number(i)] || '');
+
   return safe;
 }
 
@@ -162,7 +169,6 @@ function broadcastUsers() {
     id: u.id,
     name: u.name,
     isAdmin: u.isAdmin,
-    isGuest: u.isGuest,
     color: u.color,
     statusState: u.statusState || 'online',
     statusText: u.statusText || '',
@@ -172,12 +178,12 @@ function broadcastUsers() {
 }
 
 io.on('connection', socket => {
-  socket.on('join', (data, cb) => {
+  socket.on('join', async (data, cb) => {
     const reply = res => { if (typeof cb === 'function') cb(res); };
     const mode = data?.mode || 'guest';
     const rawName = (data?.name || '').trim();
     const pass = (data?.pass || '').trim();
-    const pickedColor = (data?.color || '').trim();
+    const chosenColor = /^#[0-9a-fA-F]{6}$/.test(data?.color || '') ? data.color : '#3498db';
     const token = data?.token || socket.id;
 
     if (!rawName || rawName.length > 20) return reply({ ok: false, err: 'Nadimak mora imati 1–20 znakova.' });
@@ -188,30 +194,27 @@ io.on('connection', socket => {
 
     let isAdmin = false;
     let isGuest = false;
-    let color = pickedColor || savedColors[key] || '#3498db';
+    let userColor = chosenColor;
 
     if (mode === 'admin') {
       if (pass !== ADMIN_PASS) return reply({ ok: false, err: 'Pogrešna admin lozinka!' });
       isAdmin = true;
-      color = pickedColor || savedColors[key] || '#f1c40f';
-      savedColors[key] = color;
-      saveData();
+      userColor = data?.color ? chosenColor : '#f9e2af';
     } else if (mode === 'register') {
       if (pass.length < 3) return reply({ ok: false, err: 'Lozinka mora imati barem 3 znaka.' });
       if (registered[key]) return reply({ ok: false, err: 'Nadimak je već registriran.' });
-      registered[key] = { name: rawName, pass, color };
-      savedColors[key] = color;
-      saveData();
+      registered[key] = { name: rawName, pass, color: chosenColor };
+      await saveData();
     } else if (mode === 'login') {
       if (!registered[key] || registered[key].pass !== pass) return reply({ ok: false, err: 'Pogrešan nadimak ili lozinka.' });
-      color = pickedColor || registered[key].color || savedColors[key] || '#3498db';
-      registered[key].color = color;
-      savedColors[key] = color;
-      saveData();
+      if (data?.color) {
+        registered[key].color = chosenColor;
+        await saveData();
+      }
+      userColor = registered[key].color || chosenColor;
     } else {
       if (registered[key]) return reply({ ok: false, err: 'Nadimak je registriran. Odaberi Prijava.' });
       isGuest = true;
-      purgeGuestPvt(rawName);
     }
 
     for (const [oldId, u] of Object.entries(users)) {
@@ -224,7 +227,16 @@ io.on('connection', socket => {
       }
     }
 
-    users[socket.id] = { id: socket.id, name: rawName, isAdmin, isGuest, color, statusState: 'online', statusText: '', token };
+    users[socket.id] = {
+      id: socket.id,
+      name: rawName,
+      isAdmin,
+      isGuest,
+      color: userColor,
+      statusState: 'online',
+      statusText: '',
+      token
+    };
     reply({ ok: true, user: users[socket.id], mainHistory });
     io.emit('sys', `${isAdmin ? '👑 ' : ''}${esc(rawName)} je ušao/la u sobu.`);
     broadcastUsers();
@@ -249,22 +261,23 @@ io.on('connection', socket => {
     reply({ ok: false });
   });
 
-  socket.on('explicitLogout', () => {
-    const u = users[socket.id];
-    if (!u) return;
-    if (graceTimers[u.token]) { clearTimeout(graceTimers[u.token]); delete graceTimers[u.token]; }
-    if (u.isGuest) purgeGuestPvt(u.name);
-    delete users[socket.id];
-    io.emit('sys', `${esc(u.name)} je napustio/la sobu.`);
-    broadcastUsers();
-  });
-
   socket.on('getPvtHistory', (data, cb) => {
     const u = users[socket.id];
-    const partner = (data?.partnerName || '').trim();
-    if (!u || !partner) return typeof cb === 'function' && cb({ history: [] });
-    const key = pvtKey(u.name, partner);
-    if (typeof cb === 'function') cb({ history: pvtHistory[key] || [] });
+    if (!u || !data?.partnerName) return typeof cb === 'function' && cb({ history: [] });
+    const k = pvtKey(u.name, data.partnerName);
+    if (typeof cb === 'function') cb({ history: pvtHistory[k] || [] });
+  });
+
+  socket.on('changeColor', async color => {
+    const u = users[socket.id];
+    if (!u || !/^#[0-9a-fA-F]{6}$/.test(color || '')) return;
+    u.color = color;
+    const key = u.name.toLowerCase();
+    if (registered[key]) {
+      registered[key].color = color;
+      await saveData();
+    }
+    broadcastUsers();
   });
 
   socket.on('updateStatus', data => {
@@ -276,19 +289,6 @@ io.on('connection', socket => {
     broadcastUsers();
   });
 
-  socket.on('changeColor', newColor => {
-    const u = users[socket.id];
-    if (!u || typeof newColor !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(newColor)) return;
-    u.color = newColor;
-    const key = u.name.toLowerCase();
-    if (!u.isGuest) {
-      savedColors[key] = newColor;
-      if (registered[key]) registered[key].color = newColor;
-      saveData();
-    }
-    broadcastUsers();
-  });
-
   socket.on('pubMsg', text => {
     const u = users[socket.id];
     if (!u || !text || !text.trim()) return;
@@ -296,7 +296,7 @@ io.on('connection', socket => {
     if (muted[key] && Date.now() < muted[key]) return socket.emit('sys', '🔇 Trenutno ste utišani (Mute).');
 
     const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const msgObj = {
+    const payload = {
       msgId,
       from: u.name,
       isAdmin: u.isAdmin,
@@ -304,71 +304,123 @@ io.on('connection', socket => {
       html: formatMsg(text.trim(), msgId),
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     };
-    mainHistory.push(msgObj);
-    if (mainHistory.length > MAX_HISTORY) mainHistory.shift();
-    io.emit('pubMsg', msgObj);
+    pushMainHistory(payload);
+    io.emit('pubMsg', payload);
   });
 
   socket.on('pvtMsg', data => {
     const u = users[socket.id];
     if (!u || !data?.text?.trim()) return;
-    const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === (data.toName || '').toLowerCase());
-    if (!target) return;
+    const targetName = (data.toName || '').trim();
+    const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === targetName.toLowerCase());
+    const finalToName = target ? target.name : targetName;
+    if (!finalToName) return;
 
     const msgId = 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const payload = {
       msgId,
       fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin, fromColor: u.color,
-      toId: target.id, toName: target.name,
+      toId: target?.id || '', toName: finalToName,
       html: formatMsg(data.text.trim(), msgId),
       time: new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' })
     };
-    const pk = pvtKey(u.name, target.name);
-    if (!pvtHistory[pk]) pvtHistory[pk] = [];
-    pvtHistory[pk].push(payload);
-    if (pvtHistory[pk].length > MAX_HISTORY) pvtHistory[pk].shift();
-
+    pushPvtHistory(u.name, finalToName, payload);
     socket.emit('pvtMsg', payload);
-    if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
+    if (target && target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
   });
 
-  function handleIncomingImage(data, roomType) {
+  socket.on('pubImg', data => {
     const u = users[socket.id];
-    const rawImg = data?.img || data?.dataUrl;
-    if (!u || typeof rawImg !== 'string' || !rawImg.startsWith('data:image/')) return;
-    if (rawImg.length > 2500000) return socket.emit('sys', '⚠️ Slika je prevelika.');
+    const dataUrl = data?.img || data?.dataUrl || '';
+    if (!u || !dataUrl.startsWith('data:image/')) return;
+    if (dataUrl.length > 2000000) return socket.emit('sys', '⚠️ Slika je prevelika.');
 
     const key = u.name.toLowerCase();
-    if (roomType === 'main' && muted[key] && Date.now() < muted[key]) {
-      return socket.emit('sys', '🔇 Trenutno ste utišani (Mute).');
-    }
+    if (muted[key] && Date.now() < muted[key]) return socket.emit('sys', '🔇 Trenutno ste utišani (Mute).');
 
     const msgId = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const html = `<div class="img-wrap" data-msgid="${msgId}"><img src="${rawImg}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`;
+    const html = `<div class="img-wrap" data-msgid="${msgId}"><img src="${dataUrl}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`;
     const time = new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+    const payload = { msgId, from: u.name, isAdmin: u.isAdmin, color: u.color, html, time };
 
-    if (roomType === 'main') {
-      const msgObj = { msgId, from: u.name, isAdmin: u.isAdmin, color: u.color, html, time };
-      mainHistory.push(msgObj);
-      if (mainHistory.length > MAX_HISTORY) mainHistory.shift();
-      io.emit('pubMsg', msgObj);
+    pushMainHistory(payload);
+    io.emit('pubMsg', payload);
+  });
+
+  socket.on('pvtImg', data => {
+    const u = users[socket.id];
+    const dataUrl = data?.img || data?.dataUrl || '';
+    if (!u || !dataUrl.startsWith('data:image/') || dataUrl.length > 2000000) return;
+
+    const targetName = (data?.toName || '').trim();
+    const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === targetName.toLowerCase());
+    const finalToName = target ? target.name : targetName;
+    if (!finalToName) return;
+
+    const msgId = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const html = `<div class="img-wrap" data-msgid="${msgId}"><img src="${dataUrl}" class="chat-img" onclick="openLightbox(this.src)" /><button class="del-img-btn" onclick="deleteImg('${msgId}')">🗑️ Obriši sliku</button></div>`;
+    const time = new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+    const payload = { msgId, fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin, fromColor: u.color, toId: target?.id || '', toName: finalToName, html, time };
+
+    pushPvtHistory(u.name, finalToName, payload);
+    socket.emit('pvtMsg', payload);
+    if (target && target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
+  });
+
+  // Glasovne poruke
+  socket.on('pubVoice', data => {
+    const u = users[socket.id];
+    const audioUrl = data?.audio || '';
+    if (!u || !audioUrl.startsWith('data:audio/') || audioUrl.length > 1500000) return;
+
+    const key = u.name.toLowerCase();
+    if (muted[key] && Date.now() < muted[key]) return socket.emit('sys', '🔇 Trenutno ste utišani (Mute).');
+
+    const msgId = 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const html = `<div class="audio-wrap" data-msgid="${msgId}"><audio controls preload="metadata" src="${audioUrl}" class="chat-audio"></audio><button class="del-img-btn" onclick="deleteVoice('${msgId}')">🗑️ Obriši snimku</button></div>`;
+    const time = new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+    const payload = { msgId, from: u.name, isAdmin: u.isAdmin, color: u.color, html, time };
+
+    pushMainHistory(payload);
+    io.emit('pubMsg', payload);
+  });
+
+  socket.on('pvtVoice', data => {
+    const u = users[socket.id];
+    const audioUrl = data?.audio || '';
+    if (!u || !audioUrl.startsWith('data:audio/') || audioUrl.length > 1500000) return;
+
+    const targetName = (data?.toName || '').trim();
+    const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === targetName.toLowerCase());
+    const finalToName = target ? target.name : targetName;
+    if (!finalToName) return;
+
+    const msgId = 'aud_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const html = `<div class="audio-wrap" data-msgid="${msgId}"><audio controls preload="metadata" src="${audioUrl}" class="chat-audio"></audio><button class="del-img-btn" onclick="deleteVoice('${msgId}')">🗑️ Obriši snimku</button></div>`;
+    const time = new Date().toLocaleTimeString('hr-HR', { hour: '2-digit', minute: '2-digit' });
+    const payload = { msgId, fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin, fromColor: u.color, toId: target?.id || '', toName: finalToName, html, time };
+
+    pushPvtHistory(u.name, finalToName, payload);
+    socket.emit('pvtMsg', payload);
+    if (target && target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
+  });
+
+  socket.on('deleteVoice', data => {
+    const u = users[socket.id];
+    if (!u || !data?.msgId) return;
+    if (data.room === 'main') {
+      mainHistory = mainHistory.map(m => m.msgId === data.msgId ? { ...m, html: '<div class="deleted-img-note">🗑️ Glasovna poruka je obrisana.</div>' } : m);
+      io.emit('voiceDeleted', { msgId: data.msgId });
     } else {
-      const target = Object.values(users).find(x => x.id === data.toId || x.name.toLowerCase() === (data.toName || '').toLowerCase());
-      if (!target) return;
-      const payload = { msgId, fromId: u.id, fromName: u.name, fromAdmin: u.isAdmin, fromColor: u.color, toId: target.id, toName: target.name, html, time };
-      const pk = pvtKey(u.name, target.name);
-      if (!pvtHistory[pk]) pvtHistory[pk] = [];
-      pvtHistory[pk].push(payload);
-      if (pvtHistory[pk].length > MAX_HISTORY) pvtHistory[pk].shift();
-
-      socket.emit('pvtMsg', payload);
-      if (target.id !== socket.id) io.to(target.id).emit('pvtMsg', payload);
+      const k = pvtKey(u.name, data.toName);
+      if (pvtHistory[k]) {
+        pvtHistory[k] = pvtHistory[k].map(m => m.msgId === data.msgId ? { ...m, html: '<div class="deleted-img-note">🗑️ Glasovna poruka je obrisana.</div>' } : m);
+      }
+      socket.emit('voiceDeleted', { msgId: data.msgId });
+      const target = Object.values(users).find(x => x.name.toLowerCase() === (data.toName || '').toLowerCase());
+      if (target && target.id !== socket.id) io.to(target.id).emit('voiceDeleted', { msgId: data.msgId });
     }
-  }
-
-  socket.on('pubImg', data => handleIncomingImage(data, 'main'));
-  socket.on('pvtImg', data => handleIncomingImage(data, 'pvt'));
-  socket.on('sendImg', data => handleIncomingImage(data, data?.room === 'pvt' ? 'pvt' : 'main'));
+  });
 
   socket.on('deleteImg', data => {
     const u = users[socket.id];
@@ -377,9 +429,9 @@ io.on('connection', socket => {
       mainHistory = mainHistory.map(m => m.msgId === data.msgId ? { ...m, html: '<div class="deleted-img-note">🗑️ Slika je obrisana.</div>' } : m);
       io.emit('imgDeleted', { msgId: data.msgId });
     } else {
-      const pk = pvtKey(u.name, data.toName || '');
-      if (pvtHistory[pk]) {
-        pvtHistory[pk] = pvtHistory[pk].map(m => m.msgId === data.msgId ? { ...m, html: '<div class="deleted-img-note">🗑️ Slika je obrisana.</div>' } : m);
+      const k = pvtKey(u.name, data.toName);
+      if (pvtHistory[k]) {
+        pvtHistory[k] = pvtHistory[k].map(m => m.msgId === data.msgId ? { ...m, html: '<div class="deleted-img-note">🗑️ Slika je obrisana.</div>' } : m);
       }
       socket.emit('imgDeleted', { msgId: data.msgId });
       const target = Object.values(users).find(x => x.name.toLowerCase() === (data.toName || '').toLowerCase());
@@ -408,7 +460,7 @@ io.on('connection', socket => {
     io.emit('clearMain', u.name);
   });
 
-  socket.on('adminAction', data => {
+  socket.on('adminAction', async data => {
     const u = users[socket.id];
     if (!u || !u.isAdmin) return;
     const targetName = (data?.name || '').trim();
@@ -425,24 +477,32 @@ io.on('connection', socket => {
     } else if (data.type === 'kick') {
       kicked[key] = Date.now() + 5 * 60 * 1000;
       const t = Object.values(users).find(x => x.name.toLowerCase() === key);
-      if (t) { io.to(t.id).emit('forceLogout', 'Izbačeni ste (Kick na 5 min).'); delete users[t.id]; }
+      if (t) {
+        if (t.isGuest) purgeGuestPvt(t.name);
+        io.to(t.id).emit('forceLogout', 'Izbačeni ste (Kick na 5 min).');
+        delete users[t.id];
+      }
       io.emit('sys', `Admin je izbacio (kick) korisnika ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'unkick') {
       delete kicked[key];
     } else if (data.type === 'ban') {
       banned.add(key);
-      saveData();
+      await saveData();
       const t = Object.values(users).find(x => x.name.toLowerCase() === key);
-      if (t) { io.to(t.id).emit('forceLogout', 'Banovani ste sa chata.'); delete users[t.id]; }
+      if (t) {
+        if (t.isGuest) purgeGuestPvt(t.name);
+        io.to(t.id).emit('forceLogout', 'Banovani ste sa chata.');
+        delete users[t.id];
+      }
       io.emit('sys', `Admin je banovao korisnika ${esc(targetName)}.`);
       broadcastUsers();
     } else if (data.type === 'unban') {
       banned.delete(key);
-      saveData();
+      await saveData();
     } else if (data.type === 'delReg') {
       delete registered[key];
-      saveData();
+      await saveData();
     }
 
     socket.emit('adminData', {
@@ -464,6 +524,16 @@ io.on('connection', socket => {
     });
   });
 
+  socket.on('explicitLogout', () => {
+    const u = users[socket.id];
+    if (!u) return;
+    if (graceTimers[u.token]) { clearTimeout(graceTimers[u.token]); delete graceTimers[u.token]; }
+    if (u.isGuest) purgeGuestPvt(u.name);
+    delete users[socket.id];
+    io.emit('sys', `${esc(u.name)} je napustio/la sobu.`);
+    broadcastUsers();
+  });
+
   socket.on('disconnect', () => {
     const u = users[socket.id];
     if (!u) return;
@@ -481,4 +551,4 @@ io.on('connection', socket => {
   });
 });
 
-server.listen(PORT, () => console.log(`Balkanci Chat v6.7 radi na portu ${PORT}`));
+server.listen(PORT, () => console.log(`Balkanci Chat v6.8 radi na portu ${PORT}`));

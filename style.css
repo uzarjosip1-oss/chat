@@ -1,3 +1,4 @@
+/* Balkanci Chat v6.8 - style.css */
 :root {
   --bg: #11111b;
   --panel: #181825;
@@ -37,19 +38,30 @@ body { background: var(--bg); color: var(--text); height: 100dvh; display: flex;
 .btn-enter { width: 100%; padding: 12px; background: #2ecc71; color: #11111b; border: none; border-radius: 6px; font-weight: bold; font-size: 15px; cursor: pointer; }
 #loginErr { color: #ff3b30; font-size: 13px; margin-top: 10px; text-align: center; min-height: 18px; }
 
-/* GLAVNI EKRAN */
+/* GLAVNI EKRAN I ZAGLAVLJE */
 #chatScreen { display: none; flex-direction: column; height: 100dvh; }
-header { background: var(--panel); padding: 7px 8px; display: flex; align-items: center; gap: 5px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
-#tabs { display: flex; gap: 5px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+header { background: var(--panel); padding: 7px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+#tabs { display: flex; gap: 6px; overflow-x: auto; flex: 1; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 #tabs::-webkit-scrollbar { display: none; }
-.tab { background: var(--btn); color: var(--text); border: none; padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: 13px; display: flex; align-items: center; gap: 5px; }
+.hdr-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; overflow-x: auto; scrollbar-width: none; }
+.hdr-controls::-webkit-scrollbar { display: none; }
+
+.tab { background: var(--btn); color: var(--text); border: none; padding: 7px 11px; border-radius: 6px; cursor: pointer; white-space: nowrap; font-size: 13px; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .tab.active { background: var(--accent); color: #fff; font-weight: bold; }
 .tab.unread { background: #ff8c00 !important; color: #11111b !important; font-weight: bold; animation: pulse 1.2s infinite; }
 @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.7; } }
-.tab .close-tab { font-weight: bold; opacity: 0.8; padding-left: 4px; }
-.hdr-btn { background: var(--btn); color: var(--text); border: 1px solid var(--border); padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
+.tab .close-tab { font-weight: bold; opacity: 0.85; padding: 0 3px; }
+.hdr-btn { background: var(--btn); color: var(--text); border: 1px solid var(--border); padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; flex-shrink: 0; }
 .hdr-btn.warn { background: #ff8c00; color: #11111b; border: none; font-weight: bold; }
 .hdr-btn.danger { background: #ff3b30; color: #fff; border: none; font-weight: bold; }
+
+/* DVOREDNO ZAGLAVLJE NA MOBITELU ZA KOMOTAN ODABIR PVT-a */
+@media (max-width: 700px) {
+  header { flex-direction: column; align-items: stretch; padding: 6px 8px; gap: 6px; }
+  .hdr-controls { order: 1; justify-content: flex-end; width: 100%; padding-bottom: 2px; }
+  #tabs { order: 2; width: 100%; padding-top: 2px; border-top: 1px solid var(--border); }
+  .tab { padding: 8px 12px; font-size: 13px; }
+}
 
 /* MINI PLAYER */
 #miniPlayer { display: none; background: var(--panel); border-bottom: 1px solid var(--border); padding: 6px 10px; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
@@ -71,16 +83,17 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .sys-msg { text-align: center; font-size: 12px; color: var(--muted); font-style: italic; padding: 2px 0; }
 .del-msg-btn { background: transparent; border: none; color: #ff3b30; cursor: pointer; font-size: 11px; opacity: 0.85; }
 
-/* YOUTUBE I SLIKE */
+/* YOUTUBE, SLIKE I GLASOVNE PORUKE */
 .yt-box { margin-top: 6px; width: 100%; max-width: 420px; }
 .yt-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; }
 .yt-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: none; }
 .yt-pin { margin-top: 4px; background: var(--btn); color: #ff8c00; border: 1px solid var(--border); padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; width: 100%; font-weight: bold; }
 
-.img-wrap { margin-top: 6px; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 260px; }
+.img-wrap, .voice-wrap { margin-top: 6px; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 260px; }
 .chat-img { max-width: 260px; max-height: 260px; border-radius: 8px; cursor: zoom-in; border: 1px solid var(--border); display: block; }
-.del-img-btn { display: none; background: var(--btn); color: #ff3b30; border: 1px solid var(--border); padding: 3px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; }
-.msg.can-del-img .del-img-btn { display: inline-block; }
+.chat-audio { width: 230px; max-width: 100%; height: 36px; border-radius: 6px; }
+.del-img-btn, .del-voice-btn { display: none; background: var(--btn); color: #ff3b30; border: 1px solid var(--border); padding: 3px 8px; border-radius: 5px; font-size: 11px; cursor: pointer; }
+.msg.can-del-img .del-img-btn, .msg.can-del-img .del-voice-btn { display: inline-block; }
 .deleted-img-note { font-size: 12px; color: var(--muted); font-style: italic; padding: 4px 0; }
 
 /* LISTA KORISNIKA I STATUSI */
@@ -101,8 +114,8 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .adm-mini button.ban { background: #ff3b30; color: #fff; font-weight: bold; }
 
 @media (max-width: 700px) {
-  #userSidebar { width: 142px; }
-  #userSidebar.narrow { width: 68px; }
+  #userSidebar { width: 138px; }
+  #userSidebar.narrow { width: 66px; }
   .yt-box { max-width: 100%; }
 }
 
@@ -119,10 +132,12 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .em-cat-title { font-size: 11px; color: #ff8c00; font-weight: bold; margin-bottom: 4px; }
 .em-cat-grid { display: flex; flex-wrap: wrap; gap: 4px; }
 
-.input-bar { background: var(--panel); padding: 8px; display: flex; gap: 6px; border-top: 1px solid var(--border); align-items: center; }
-.img-btn { background: var(--btn); color: var(--text); border: none; padding: 10px 11px; border-radius: 8px; font-size: 16px; cursor: pointer; }
+/* DONJA TRAKA UNOSA I GUMB ZA GLASOVNE PORUKE */
+.input-bar { background: var(--panel); padding: 8px; display: flex; gap: 5px; border-top: 1px solid var(--border); align-items: center; }
+.img-btn, .voice-btn { background: var(--btn); color: var(--text); border: none; padding: 10px 10px; border-radius: 8px; font-size: 16px; cursor: pointer; flex-shrink: 0; }
+.voice-btn.recording { background: #ff3b30; color: #fff; font-size: 12px; font-weight: bold; animation: pulse 1s infinite; }
 #msgInput { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; min-width: 0; }
-#sendBtn { background: var(--accent); color: #fff; border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
+#sendBtn { background: var(--accent); color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; flex-shrink: 0; }
 
 /* MODALI I LIGHTBOX */
 #lightbox { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); align-items: center; justify-content: center; z-index: 300; padding: 16px; cursor: zoom-out; }

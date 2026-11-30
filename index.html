@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Balkanci Chat</title>
-  <link rel="stylesheet" href="/style.css" />
   <script src="/socket.io/socket.io.js"></script>
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
 
@@ -30,16 +30,18 @@
 
   <div id="chatScreen">
     <header>
+      <div class="hdr-controls">
+        <button class="hdr-btn" onclick="openStatusModal()" title="Postavi status">Status</button>
+        <button class="hdr-btn" onclick="openColorModal()" title="Promijeni boju nadimka">Boja</button>
+        <button id="btnTheme" class="hdr-btn" onclick="toggleTheme()" title="Bijela / Tamna pozadina">☀️</button>
+        <button id="btnSound" class="hdr-btn" onclick="toggleSound()" title="Zvuk obavijesti">🔔</button>
+        <button id="btnClearMain" class="hdr-btn warn" style="display:none;" onclick="clearMainRoom()">🧹 Očisti</button>
+        <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">👑 Admin</button>
+        <button class="hdr-btn danger" onclick="logout()">Odjava</button>
+      </div>
       <div id="tabs">
         <button id="tabMain" class="tab active" onclick="openRoom('main')">Glavna soba</button>
       </div>
-      <button class="hdr-btn" onclick="openStatusModal()" title="Postavi status">Status</button>
-      <button class="hdr-btn" onclick="openColorModal()" title="Promijeni boju nadimka">Boja</button>
-      <button id="btnTheme" class="hdr-btn" onclick="toggleTheme()" title="Bijela / Tamna pozadina">☀️</button>
-      <button id="btnSound" class="hdr-btn" onclick="toggleSound()" title="Zvuk obavijesti">🔔</button>
-      <button id="btnClearMain" class="hdr-btn warn" style="display:none;" onclick="clearMainRoom()">🧹 Očisti</button>
-      <button id="btnAdminPanel" class="hdr-btn" style="display:none;" onclick="openAdminModal()">👑 Admin</button>
-      <button class="hdr-btn danger" onclick="logout()">Odjava</button>
     </header>
 
     <div id="miniPlayer">
@@ -55,7 +57,7 @@
       <aside id="userSidebar">
         <div class="sidebar-hdr">
           <span id="userCount">Online (0)</span>
-          <button style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px;" onclick="toggleSidebarWidth()">⇄</button>
+          <button class="hdr-toggle-sb" onclick="toggleSidebarWidth()">⇄</button>
         </div>
         <div id="userList"></div>
       </aside>
@@ -77,7 +79,8 @@
     <div class="input-bar">
       <input type="file" id="imgFileInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)" />
       <button class="img-btn" onclick="document.getElementById('imgFileInput').click()" title="Pošalji sliku iz galerije">📷</button>
-      <input id="msgInput" type="text" placeholder="Napiši poruku, @ime ili zalijepi link..." autocomplete="off" />
+      <button id="voiceBtn" class="img-btn" onclick="toggleVoiceRecord()" title="Snimi glasovnu poruku (do 20s)">🎤</button>
+      <input id="msgInput" type="text" placeholder="Napiši poruku, @ime ili link..." autocomplete="off" />
       <button id="sendBtn" onclick="sendMsg()">Pošalji</button>
     </div>
   </div>
