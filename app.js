@@ -150,6 +150,7 @@ function setMode(mode, btn) {
   if (mode === 'admin' && name && !name.value) name.value = 'Admin';
 }
 
+// PRIKVAČENA OBAVIJEST (SKRIVENA DOK SE NE ZADA, ŠIRINA MAIN PROZORA)
 function extractNoticeText(raw) {
   if (!raw) return '';
   if (typeof raw === 'string') {
@@ -169,7 +170,7 @@ function applyPinnedNotice(raw) {
   if (!bar || !txt) return;
   if (currentPinnedNotice) {
     txt.textContent = currentPinnedNotice;
-    bar.style.display = 'flex';
+    bar.style.display = activeRoom === 'main' ? 'flex' : 'none';
   } else {
     txt.textContent = '';
     bar.style.display = 'none';
@@ -405,6 +406,11 @@ function openRoom(roomId) {
   const box = document.getElementById('room-' + roomId);
   if (box) { box.classList.add('active'); box.scrollTop = box.scrollHeight; }
 
+  const pinBar = document.getElementById('pinnedNoticeBar');
+  if (pinBar) {
+    pinBar.style.display = (roomId === 'main' && currentPinnedNotice) ? 'flex' : 'none';
+  }
+
   if (roomId === 'main') {
     const t = document.getElementById('tabMain');
     t.classList.add('active'); t.classList.remove('unread');
@@ -428,6 +434,7 @@ function closePvt(e, roomId) {
   if (activeRoom === roomId) openRoom('main');
 }
 
+// CITIRANJE / ODGOVOR NA PORUKU
 function extractMessagePreview(html) {
   const tmp = document.createElement('div');
   tmp.innerHTML = html || '';
@@ -513,7 +520,8 @@ function renderPubMessage(data, silent = false) {
   const isMentioned = me && !isMine && data.html.toLowerCase().includes('@' + me.name.toLowerCase());
 
   const div = document.createElement('div');
-  div.className = 'msg' + (isMentioned ? ' mentioned' : '') + ((isMine || me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod)) ? ' can-del-img' : '');
+  const canDeleteMedia = isMine || me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod);
+  div.className = 'msg' + (isMentioned ? ' mentioned' : '') + (canDeleteMedia ? ' can-del-img' : '');
   if (data.msgId) div.setAttribute('data-row-msgid', data.msgId);
 
   const badge = data.isAdmin ? '👑 ' : (data.isMod ? '🛡️ ' : '');
@@ -540,7 +548,8 @@ function renderPubMessage(data, silent = false) {
   repBtn.onclick = () => setReply(data.from, preview);
   actionsSpan.appendChild(repBtn);
 
-  const canDeleteThis = me?.isAdmin || (me?.isMod && !data.isAdmin && !data.isMod);
+  // Admin može brisati sve, Moderator može brisati SVOJE vlastite postove + postove običnih korisnika
+  const canDeleteThis = me?.isAdmin || (me?.isMod && (isMine || (!data.isAdmin && !data.isMod)));
   if (canDeleteThis && data.msgId) {
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -644,6 +653,7 @@ socket.on('typing', data => {
   }
 });
 
+// SLIKE IZ GALERIJE
 function handleImageSelect(e) {
   const file = e.target.files?.[0];
   if (!file || !me) return;
@@ -693,6 +703,7 @@ function openLightbox(src) {
   document.getElementById('lightbox').style.display = 'flex';
 }
 
+// UNIVERZALNE WAV GLASOVNE PORUKE (MOBITEL + PC)
 let audioCtx = null;
 let micStream = null;
 let scriptNode = null;
@@ -831,6 +842,7 @@ socket.on('voiceDeleted', data => {
   });
 });
 
+// KORISNICI, STATUSI I ULOGE (ČIST POPIS KORISNIKA, MOD UNUTAR ADMIN PANELA)
 socket.on('userList', list => {
   onlineUsers = Array.isArray(list) ? list : [];
   renderUsers();

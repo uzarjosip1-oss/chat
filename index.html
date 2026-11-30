@@ -7,7 +7,7 @@
   <title>Balkanci Chat</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/style.css?v=7.5" />
+  <link rel="stylesheet" href="/style.css?v=7.6" />
 </head>
 <body>
 
@@ -47,11 +47,6 @@
       </div>
     </header>
 
-    <div id="pinnedNoticeBar" style="display:none;">
-      <span>📌 <span id="pinnedNoticeText"></span></span>
-      <button type="button" id="btnUnpinBar" onclick="clearPinnedNotice()" style="display:none;">✕</button>
-    </div>
-
     <div id="miniPlayer">
       <div id="miniFrameWrap"></div>
       <button type="button" class="hdr-btn danger" onclick="closeMini()">✕ Zatvori video</button>
@@ -59,6 +54,11 @@
 
     <div class="main-area">
       <div class="rooms-wrap" id="roomsWrap">
+        <div id="pinnedNoticeBar" style="display:none;">
+          <span class="pin-content">📌 <span id="pinnedNoticeText"></span></span>
+          <button type="button" id="btnUnpinBar" onclick="clearPinnedNotice()" style="display:none;">✕</button>
+        </div>
+
         <div id="room-main" class="room-box active"></div>
         <div id="typingBar"></div>
 
@@ -166,6 +166,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=7.5"></script>
+  <script src="/app.js?v=7.6"></script>
 </body>
 </html>

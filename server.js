@@ -681,14 +681,15 @@ io.on('connection', socket => {
     }
   });
 
-  // Brisanje poruke (Admin i Moderator, uz zaštitu Admina i drugih Moderatora)
+  // Brisanje poruke (Admin sve, Moderator svoje i poruke običnih korisnika - nikad Admina/drugih Modova)
   socket.on('deleteMsg', payload => {
     const u = usersBySocket.get(socket.id);
     if (!u || (!u.isAdmin && !u.isMod)) return;
     const msgId = String(payload?.msgId || '');
     const targetMsg = mainHistory.find(m => m.msgId === msgId);
     if (!targetMsg) return;
-    if (!u.isAdmin && (targetMsg.isAdmin || targetMsg.isMod)) return;
+    const isOwn = targetMsg.from.toLowerCase() === u.name.toLowerCase();
+    if (!u.isAdmin && !isOwn && (targetMsg.isAdmin || targetMsg.isMod)) return;
     mainHistory = mainHistory.filter(m => m.msgId !== msgId);
     io.emit('msgDeleted', { msgId });
   });
@@ -699,7 +700,8 @@ io.on('connection', socket => {
     const msgId = String(payload?.msgId || '');
     if (payload?.room === 'main') {
       const m = mainHistory.find(x => x.msgId === msgId);
-      if (m && (u.isAdmin || (u.isMod && !m.isAdmin && !m.isMod) || m.from.toLowerCase() === u.name.toLowerCase())) {
+      const isOwn = m && m.from.toLowerCase() === u.name.toLowerCase();
+      if (m && (u.isAdmin || isOwn || (u.isMod && !m.isAdmin && !m.isMod))) {
         m.html = `<div class="deleted-img-note">🗑️ Slika je obrisana.</div>`;
         io.emit('imgDeleted', { msgId });
       }
@@ -725,7 +727,8 @@ io.on('connection', socket => {
     const msgId = String(payload?.msgId || '');
     if (payload?.room === 'main') {
       const m = mainHistory.find(x => x.msgId === msgId);
-      if (m && (u.isAdmin || (u.isMod && !m.isAdmin && !m.isMod) || m.from.toLowerCase() === u.name.toLowerCase())) {
+      const isOwn = m && m.from.toLowerCase() === u.name.toLowerCase();
+      if (m && (u.isAdmin || isOwn || (u.isMod && !m.isAdmin && !m.isMod))) {
         m.html = `<div class="deleted-img-note">🗑️ Glasovna poruka je obrisana.</div>`;
         io.emit('voiceDeleted', { msgId });
       }
@@ -887,5 +890,5 @@ io.on('connection', socket => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Balkanci Chat v7.3 pokrenut na portu ${PORT}`);
+  console.log(`Balkanci Chat v7.6 pokrenut na portu ${PORT}`);
 });
