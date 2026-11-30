@@ -1,35 +1,42 @@
-/* Balkanci Chat v7.2 - Kompletni stilovi */
+/* =========================================================
+   Balkanci Chat v7.1 - Stabilni stilovi (style.css)
+   ========================================================= */
+
 :root {
   --bg-main: #0f1117;
-  --bg-panel: #161b26;
-  --bg-card: #1e2433;
-  --bg-input: #121620;
-  --border-color: #2a3245;
-  --text-main: #e6e9f0;
-  --text-muted: #949eb5;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --danger: #ef4444;
-  --success: #10b981;
-  --warning: #f59e0b;
+  --bg-panel: #171a24;
+  --bg-card: #1e2230;
+  --bg-input: #131620;
+  --border-color: #2b3042;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --accent-blue: #3b82f6;
+  --accent-green: #16a34a;
+  --accent-green-hover: #15803d;
+  --accent-orange: #f59e0b;
+  --accent-red: #ef4444;
   --msg-hover: rgba(255, 255, 255, 0.03);
   --quote-bg: rgba(59, 130, 246, 0.12);
   --quote-border: #3b82f6;
-  --pin-bg: rgba(245, 158, 11, 0.14);
-  --pin-border: #f59e0b;
+  --pin-bg: linear-gradient(90deg, rgba(245, 158, 11, 0.16), rgba(217, 119, 6, 0.08));
+  --pin-border: rgba(245, 158, 11, 0.45);
+  --shadow-lg: 0 20px 45px rgba(0, 0, 0, 0.55);
 }
 
 body.light-theme {
-  --bg-main: #f3f4f6;
+  --bg-main: #f1f5f9;
   --bg-panel: #ffffff;
-  --bg-card: #f9fafb;
-  --bg-input: #ffffff;
-  --border-color: #d1d5db;
-  --text-main: #111827;
-  --text-muted: #4b5563;
-  --msg-hover: rgba(0, 0, 0, 0.03);
-  --quote-bg: rgba(59, 130, 246, 0.08);
-  --pin-bg: rgba(245, 158, 11, 0.15);
+  --bg-card: #ffffff;
+  --bg-input: #f8fafc;
+  --border-color: #cbd5e1;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --msg-hover: rgba(15, 23, 42, 0.04);
+  --quote-bg: rgba(59, 130, 246, 0.10);
+  --quote-border: #2563eb;
+  --pin-bg: linear-gradient(90deg, rgba(254, 243, 199, 0.95), rgba(253, 230, 138, 0.75));
+  --pin-border: #f59e0b;
+  --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.12);
 }
 
 * {
@@ -40,7 +47,6 @@ body.light-theme {
 
 html, body {
   height: 100%;
-  width: 100%;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background-color: var(--bg-main);
   color: var(--text-main);
@@ -48,331 +54,342 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ================= LOGIN EKRAN ================= */
-.login-screen {
+.hidden {
+  display: none !important;
+}
+
+/* ======================== ULAZNI EKRAN ======================== */
+#loginScreen {
   position: fixed;
   inset: 0;
-  background: radial-gradient(circle at top, #1b2336 0%, #0b0d13 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
+  background: radial-gradient(circle at top, #1b2030 0%, #0b0d13 100%);
   z-index: 1000;
   overflow-y: auto;
 }
 
-.login-box {
-  background: #161b26;
-  border: 1px solid #2b354b;
-  border-radius: 16px;
-  padding: 28px 24px;
+body.light-theme #loginScreen {
+  background: radial-gradient(circle at top, #e2e8f0 0%, #cbd5e1 100%);
+}
+
+.login-card, .login-box {
   width: 100%;
   max-width: 420px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-  color: #e6e9f0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  padding: 26px 24px;
+  box-shadow: var(--shadow-lg);
 }
 
-.login-logo {
-  font-size: 1.55rem;
-  font-weight: 800;
+.login-header {
   text-align: center;
-  margin-bottom: 6px;
-  letter-spacing: 0.3px;
-}
-
-.login-sub {
-  text-align: center;
-  font-size: 0.85rem;
-  color: #949eb5;
   margin-bottom: 20px;
 }
 
-.login-tabs {
+.login-logo {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
   display: flex;
-  gap: 6px;
-  background: #0f131c;
-  padding: 5px;
-  border-radius: 10px;
-  border: 1px solid #262f42;
-  margin-bottom: 16px;
-}
-
-.login-tab {
-  flex: 1;
-  background: transparent;
-  border: none;
-  color: #949eb5;
-  padding: 9px 8px;
-  border-radius: 7px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.login-tab:hover {
-  color: #ffffff;
-}
-
-.login-tab.active {
-  background: #3b82f6;
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.4);
-}
-
-.login-form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.login-input {
-  width: 100%;
-  background: #0f131c;
-  border: 1px solid #2c364d;
-  color: #ffffff;
-  padding: 12px 14px;
-  border-radius: 10px;
-  font-size: 0.95rem;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.login-input:focus {
-  border-color: #3b82f6;
-}
-
-.color-label {
-  font-size: 0.85rem;
-  color: #949eb5;
-  margin-bottom: 8px;
-  font-weight: 600;
-}
-
-.color-grid {
-  display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  align-items: center;
+  justify-content: center;
   gap: 8px;
+  margin-bottom: 6px;
+}
+
+.login-subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--bg-input);
+  padding: 5px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
   margin-bottom: 18px;
 }
 
-.color-swatch {
+.auth-tab {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 9px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.auth-tab:hover {
+  color: var(--text-main);
+}
+
+.auth-tab.active {
+  background: var(--accent-blue);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.35);
+}
+
+.form-group {
+  margin-bottom: 14px;
+}
+
+.form-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.input-field, .login-input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-size: 15px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.input-field:focus, .login-input:focus {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+}
+
+.color-picker-wrap {
+  margin: 14px 0 18px;
+}
+
+.color-grid, #loginColors {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.color-swatch, .color-dot {
   width: 100%;
   aspect-ratio: 1 / 1;
+  max-width: 34px;
   border-radius: 50%;
   border: 2px solid transparent;
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  margin: 0 auto;
 }
 
-.color-swatch:hover {
+.color-swatch:hover, .color-dot:hover {
   transform: scale(1.12);
 }
 
-.color-swatch.selected {
+.color-swatch.selected, .color-dot.selected,
+.color-swatch.active, .color-dot.active {
   border-color: #ffffff;
-  transform: scale(1.15);
-  box-shadow: 0 0 0 2px #3b82f6;
+  box-shadow: 0 0 0 2px var(--accent-blue);
+  transform: scale(1.14);
 }
 
-.login-btn {
+body.light-theme .color-swatch.selected,
+body.light-theme .color-dot.selected {
+  border-color: #0f172a;
+}
+
+.btn-primary, #btnJoin {
   width: 100%;
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  background: var(--accent-green);
   color: #ffffff;
   border: none;
-  padding: 13px;
-  border-radius: 10px;
-  font-size: 1rem;
+  border-radius: 11px;
+  padding: 13px 16px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  transition: opacity 0.2s, transform 0.1s;
+  transition: background 0.18s ease, transform 0.1s ease;
 }
 
-.login-btn:hover {
-  opacity: 0.94;
+.btn-primary:hover, #btnJoin:hover {
+  background: var(--accent-green-hover);
 }
 
-.login-btn:active {
+.btn-primary:active, #btnJoin:active {
   transform: scale(0.99);
 }
 
-.login-error {
-  color: #f87171;
-  font-size: 0.85rem;
+.login-error, #loginError {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  font-size: 13px;
   text-align: center;
-  margin-top: 10px;
-  min-height: 18px;
 }
 
-/* ================= GLAVNI CHAT LAYOUT ================= */
-.chat-app {
+body.light-theme .login-error,
+body.light-theme #loginError {
+  color: #b91c1c;
+}
+
+/* ======================== GLAVNI CHAT SUČELJE ======================== */
+#chatScreen {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: 100dvh;
   width: 100%;
+  background: var(--bg-main);
 }
 
+/* Zaglavlje */
 .chat-header {
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border-color);
-  padding: 8px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-color);
+  min-height: 52px;
   flex-shrink: 0;
-  z-index: 20;
 }
 
-.header-controls {
+.header-tools {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
-.room-tabs-bar {
+.rooms-bar, #roomTabs {
   display: flex;
   align-items: center;
   gap: 6px;
   overflow-x: auto;
   scrollbar-width: none;
   flex: 1;
+  padding: 2px 0;
 }
 
-.room-tabs-bar::-webkit-scrollbar {
+.rooms-bar::-webkit-scrollbar, #roomTabs::-webkit-scrollbar {
   display: none;
 }
 
-.hdr-btn {
-  background: var(--bg-card);
-  color: var(--text-main);
-  border: 1px solid var(--border-color);
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  transition: background 0.15s;
-}
-
-.hdr-btn:hover {
-  background: var(--accent);
-  color: #ffffff;
-  border-color: var(--accent);
-}
-
-.hdr-btn.warn {
-  background: rgba(245, 158, 11, 0.15);
-  color: #f59e0b;
-  border-color: rgba(245, 158, 11, 0.4);
-}
-
-.hdr-btn.warn:hover {
-  background: #f59e0b;
-  color: #000000;
-}
-
-.hdr-btn.danger {
-  background: rgba(239, 68, 68, 0.16);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.4);
-}
-
-.hdr-btn.danger:hover {
-  background: #ef4444;
-  color: #ffffff;
-}
-
 .room-tab {
-  background: var(--bg-card);
-  color: var(--text-muted);
-  border: 1px solid var(--border-color);
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.84rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-shrink: 0;
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+
+.room-tab:hover {
+  color: var(--text-main);
+  border-color: var(--accent-blue);
 }
 
 .room-tab.active {
-  background: var(--accent);
+  background: var(--accent-blue);
   color: #ffffff;
-  border-color: var(--accent);
+  border-color: var(--accent-blue);
 }
 
 .room-tab.unread {
-  background: #ef4444;
-  color: #ffffff;
-  border-color: #ef4444;
+  border-color: var(--accent-orange);
+  color: var(--accent-orange);
   animation: pulseTab 1.4s infinite;
 }
 
 @keyframes pulseTab {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.72; }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+  50% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0); }
 }
 
 .tab-close {
-  font-size: 0.78rem;
-  opacity: 0.85;
-  padding: 0 3px;
-  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  margin-left: 2px;
 }
 
 .tab-close:hover {
-  background: rgba(0, 0, 0, 0.25);
-  opacity: 1;
+  background: var(--accent-red);
+  color: #ffffff;
 }
 
-/* ================= PRIKVAČENA OBAVIJEST ================= */
-.pinned-notice-bar {
-  display: none;
-  background: var(--pin-bg);
-  border-bottom: 1px solid var(--pin-border);
-  padding: 7px 14px;
+.hdr-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 0.86rem;
+  justify-content: center;
+  gap: 5px;
+  background: var(--bg-card);
   color: var(--text-main);
-  flex-shrink: 0;
-}
-
-.pinned-notice-content {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pinned-notice-close {
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  font-size: 0.95rem;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
-  padding: 2px 6px;
-  border-radius: 4px;
+  white-space: nowrap;
+  transition: all 0.15s ease;
 }
 
-.pinned-notice-close:hover {
-  background: rgba(239, 68, 68, 0.2);
-  color: #ef4444;
+.hdr-btn:hover {
+  border-color: var(--accent-blue);
+  background: rgba(59, 130, 246, 0.12);
 }
 
-/* ================= TIJELO CHATA ================= */
+.hdr-btn.warn {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+body.light-theme .hdr-btn.warn {
+  color: #b45309;
+}
+
+.hdr-btn.danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+body.light-theme .hdr-btn.danger {
+  color: #b91c1c;
+}
+
+.hdr-btn.pin-btn {
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+/* ======================== GLAVNO TIJELO CHATA ======================== */
 .chat-body {
   display: flex;
   flex: 1;
@@ -382,74 +399,98 @@ html, body {
 }
 
 .messages-area {
-  flex: 1;
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-width: 0;
-  height: 100%;
-  overflow: hidden;
+  min-height: 0;
+  background: var(--bg-main);
 }
 
+/* Prikvačena obavijest na vrhu glavne sobe */
+#pinnedNoticeBar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  background: var(--pin-bg);
+  border-bottom: 1px solid var(--pin-border);
+  color: var(--text-main);
+  font-size: 13.5px;
+  flex-shrink: 0;
+  z-index: 5;
+}
+
+.pin-bar-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pin-bar-icon {
+  font-size: 15px;
+  flex-shrink: 0;
+}
+
+#pinnedNoticeText {
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.pin-bar-close {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+body.light-theme .pin-bar-close {
+  color: #b91c1c;
+}
+
+/* Kontejneri soba */
 .room-messages {
   flex: 1;
   overflow-y: auto;
   padding: 12px 14px;
-  display: none;
+  display: flex;
   flex-direction: column;
   gap: 6px;
+  scroll-behavior: smooth;
 }
 
-.room-messages.active {
-  display: flex;
-}
-
-.sys-msg {
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  padding: 4px 10px;
-  margin: 2px auto;
-  background: rgba(148, 158, 181, 0.08);
-  border-radius: 12px;
-  max-width: 90%;
-}
-
+/* Pojedinačna poruka */
 .msg-row {
   padding: 6px 10px;
-  border-radius: 8px;
-  line-height: 1.42;
+  border-radius: 10px;
+  transition: background 0.14s ease;
   word-wrap: break-word;
   overflow-wrap: break-word;
-  transition: background 0.12s;
-  position: relative;
 }
 
 .msg-row:hover {
   background: var(--msg-hover);
 }
 
-.msg-row.mention {
-  background: rgba(245, 158, 11, 0.12);
-  border-left: 3px solid #f59e0b;
-}
-
-.reply-quote {
-  background: var(--quote-bg);
-  border-left: 3px solid var(--quote-border);
-  padding: 4px 8px;
-  border-radius: 5px;
-  font-size: 0.8rem;
+.msg-sys {
+  text-align: center;
+  font-size: 12.5px;
   color: var(--text-muted);
-  margin-bottom: 4px;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 4px 10px;
+  font-style: italic;
 }
 
 .msg-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 2px;
@@ -457,7 +498,7 @@ html, body {
 
 .msg-author {
   font-weight: 700;
-  font-size: 0.92rem;
+  font-size: 14px;
   cursor: pointer;
 }
 
@@ -466,12 +507,12 @@ html, body {
 }
 
 .msg-time {
-  font-size: 0.72rem;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
 .msg-edited {
-  font-size: 0.72rem;
+  font-size: 11px;
   color: var(--text-muted);
   font-style: italic;
 }
@@ -481,27 +522,38 @@ html, body {
   align-items: center;
   gap: 4px;
   margin-left: auto;
+  opacity: 0.72;
+  transition: opacity 0.15s ease;
+}
+
+.msg-row:hover .msg-actions {
+  opacity: 1;
 }
 
 .msg-act-btn {
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 12px;
   cursor: pointer;
-  padding: 2px 5px;
-  border-radius: 4px;
-  opacity: 0.75;
 }
 
 .msg-act-btn:hover {
-  opacity: 1;
-  background: rgba(148, 158, 181, 0.16);
+  background: var(--bg-card);
+  border-color: var(--border-color);
   color: var(--text-main);
 }
 
+.msg-act-btn.del:hover {
+  color: var(--accent-red);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
 .msg-text {
-  font-size: 0.94rem;
+  font-size: 14.5px;
+  line-height: 1.45;
   color: var(--text-main);
 }
 
@@ -511,49 +563,68 @@ html, body {
   word-break: break-all;
 }
 
+body.light-theme .msg-text a {
+  color: #2563eb;
+}
+
+/* Citat (Reply) u poruci */
+.reply-quote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--quote-bg);
+  border-left: 3px solid var(--quote-border);
+  padding: 5px 9px;
+  border-radius: 6px;
+  margin-bottom: 5px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply-quote strong {
+  color: var(--text-main);
+}
+
+/* Slike i audio poruke */
 .chat-img {
   max-width: 280px;
   max-height: 260px;
   border-radius: 10px;
-  margin-top: 6px;
-  cursor: pointer;
+  margin-top: 5px;
   border: 1px solid var(--border-color);
+  cursor: zoom-in;
   display: block;
 }
 
-.voice-box {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.chat-audio {
   margin-top: 5px;
-  background: var(--bg-card);
-  padding: 6px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  max-width: 100%;
+  height: 36px;
+  max-width: 270px;
+  border-radius: 8px;
 }
 
-.voice-box audio {
-  height: 32px;
-  max-width: 230px;
-}
-
-.yt-embed {
+/* YouTube ugrađeni okvir */
+.yt-embed-wrap {
   margin-top: 6px;
   max-width: 340px;
   border-radius: 10px;
   overflow: hidden;
   border: 1px solid var(--border-color);
+  background: #000;
 }
 
-.yt-embed iframe {
+.yt-embed-wrap iframe {
   width: 100%;
-  height: 195px;
+  height: 192px;
   border: none;
   display: block;
 }
 
-/* ================= POPIS KORISNIKA ================= */
+/* ======================== DESNI POPIS KORISNIKA ======================== */
 .users-sidebar {
   width: 245px;
   background: var(--bg-panel);
@@ -561,21 +632,19 @@ html, body {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  overflow: hidden;
 }
 
 .users-header {
-  padding: 10px 12px;
-  font-size: 0.85rem;
+  padding: 11px 14px;
+  font-size: 13.5px;
   font-weight: 700;
-  color: var(--text-muted);
   border-bottom: 1px solid var(--border-color);
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
 }
 
-.users-list {
+.users-list, #userList {
   flex: 1;
   overflow-y: auto;
   padding: 8px;
@@ -587,14 +656,16 @@ html, body {
 .user-item {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 7px 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  border-radius: 10px;
+  padding: 8px 10px;
+  transition: border-color 0.15s ease;
 }
 
-.user-item-top {
+.user-item:hover {
+  border-color: var(--accent-blue);
+}
+
+.user-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -602,8 +673,8 @@ html, body {
 }
 
 .user-nick {
+  font-size: 13.5px;
   font-weight: 700;
-  font-size: 0.88rem;
   cursor: pointer;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -615,263 +686,332 @@ html, body {
 }
 
 .user-status {
-  font-size: 0.74rem;
+  font-size: 11.5px;
   color: var(--text-muted);
-  font-style: italic;
-}
-
-.user-mod-controls {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap;
   margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.u-ctrl-btn {
+.user-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.u-btn {
   border: none;
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 0.7rem;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   color: #ffffff;
 }
 
-.u-ctrl-btn.mute { background: #d97706; }
-.u-ctrl-btn.kick { background: #6b7280; }
-.u-ctrl-btn.ban { background: #dc2626; }
-.u-ctrl-btn.mod { background: #2563eb; }
-.u-ctrl-btn.block { background: #374151; }
+.u-btn.mute { background: #d97706; }
+.u-btn.kick { background: #64748b; }
+.u-btn.ban  { background: #dc2626; }
+.u-btn.block { background: #334155; }
+.u-btn.block.blocked { background: #16a34a; }
 
-/* ================= DONJA TRAKA I EMOJI ================= */
+/* ======================== DONJA TRAKA ZA UNOS ======================== */
 .chat-footer {
   background: var(--bg-panel);
   border-top: 1px solid var(--border-color);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  padding: 8px 12px 10px;
   flex-shrink: 0;
 }
 
-.reply-preview-bar {
+/* Traka odgovora iznad unosa */
+#replyBar {
   display: none;
-  background: rgba(245, 158, 11, 0.14);
-  border-left: 3px solid #f59e0b;
-  padding: 5px 10px;
-  border-radius: 6px;
-  font-size: 0.82rem;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin-bottom: 7px;
+  font-size: 12.5px;
 }
 
-.emoji-strip {
+#replyBarText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.reply-cancel-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.reply-cancel-btn:hover {
+  color: var(--accent-red);
+}
+
+/* Brzi emotikoni */
+.emoji-bar {
   display: flex;
   align-items: center;
   gap: 4px;
   overflow-x: auto;
+  padding-bottom: 7px;
   scrollbar-width: none;
-  padding-bottom: 2px;
 }
 
-.emoji-strip::-webkit-scrollbar {
+.emoji-bar::-webkit-scrollbar {
   display: none;
 }
 
 .emoji-btn {
   background: transparent;
-  border: none;
-  font-size: 1.15rem;
-  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 18px;
   padding: 3px 5px;
-  border-radius: 6px;
+  cursor: pointer;
   flex-shrink: 0;
+  transition: transform 0.12s ease, background 0.12s ease;
 }
 
 .emoji-btn:hover {
   background: var(--bg-card);
+  transform: scale(1.15);
 }
 
 .emoji-more-btn {
   background: var(--bg-card);
-  color: var(--text-muted);
   border: 1px solid var(--border-color);
-  border-radius: 6px;
-  padding: 3px 8px;
-  font-size: 0.76rem;
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  margin-left: 4px;
   flex-shrink: 0;
 }
 
-.emoji-picker-box {
-  display: none;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  padding: 8px;
-  max-height: 165px;
-  overflow-y: auto;
-  grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
-  gap: 4px;
-}
-
-.emoji-picker-box.open {
-  display: grid;
-}
-
+/* Red za unos teksta i gumbe */
 .input-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
 }
 
-.tool-btn {
+.tool-icon-btn {
   background: var(--bg-card);
-  color: var(--text-main);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 1rem;
+  color: var(--text-main);
+  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
   cursor: pointer;
   flex-shrink: 0;
+  transition: all 0.15s ease;
 }
 
-.tool-btn.recording {
-  background: #ef4444;
+.tool-icon-btn:hover {
+  border-color: var(--accent-blue);
+  background: rgba(59, 130, 246, 0.14);
+}
+
+.tool-icon-btn.recording {
+  background: var(--accent-red);
+  border-color: var(--accent-red);
   color: #ffffff;
-  border-color: #ef4444;
-  animation: pulseTab 1s infinite;
+  animation: pulseRec 1s infinite;
 }
 
-.msg-input {
+@keyframes pulseRec {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+#msgInput {
   flex: 1;
   min-width: 0;
+  height: 40px;
   background: var(--bg-input);
-  color: var(--text-main);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 9px 12px;
-  font-size: 0.94rem;
+  color: var(--text-main);
+  border-radius: 10px;
+  padding: 0 13px;
+  font-size: 14.5px;
   outline: none;
 }
 
-.msg-input:focus {
-  border-color: var(--accent);
+#msgInput:focus {
+  border-color: var(--accent-blue);
 }
 
-.send-btn {
-  background: var(--accent);
+#btnSend {
+  height: 40px;
+  background: var(--accent-blue);
   color: #ffffff;
   border: none;
-  border-radius: 8px;
-  padding: 9px 16px;
-  font-size: 0.92rem;
+  border-radius: 10px;
+  padding: 0 18px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   flex-shrink: 0;
 }
 
-.send-btn:hover {
-  background: var(--accent-hover);
+#btnSend:hover {
+  background: #2563eb;
 }
 
-/* ================= MODALI ================= */
-.modal-overlay {
-  display: none;
+/* ======================== MODALI ======================== */
+.modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
+  background: rgba(0, 0, 0, 0.68);
+  display: none;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 900;
+  z-index: 2000;
 }
 
-.modal-overlay.open {
+.modal-backdrop.open {
   display: flex;
 }
 
-.modal-card {
-  background: var(--bg-panel);
-  border: 1px solid var(--border-color);
-  border-radius: 14px;
-  padding: 20px;
+.modal-box {
   width: 100%;
-  max-width: 440px;
-  max-height: 85vh;
+  max-width: 430px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: var(--shadow-lg);
+  max-height: 85dvh;
   overflow-y: auto;
-  color: var(--text-main);
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55);
 }
 
-.modal-head {
+.modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 14px;
+}
+
+.modal-title {
+  font-size: 17px;
   font-weight: 700;
-  font-size: 1.05rem;
 }
 
 .modal-close {
-  background: #ef4444;
+  background: var(--accent-red);
   color: #ffffff;
   border: none;
-  border-radius: 6px;
+  border-radius: 7px;
   width: 28px;
   height: 28px;
-  cursor: pointer;
   font-weight: 700;
+  cursor: pointer;
 }
 
 .modal-btn {
   width: 100%;
-  padding: 10px;
-  border-radius: 8px;
+  padding: 11px 14px;
   border: none;
+  border-radius: 10px;
+  font-size: 14px;
   font-weight: 700;
-  font-size: 0.92rem;
   cursor: pointer;
-  margin-top: 8px;
+  margin-top: 10px;
   color: #ffffff;
 }
 
-.modal-btn.green { background: #10b981; }
-.modal-btn.red { background: #ef4444; }
-.modal-btn.blue { background: #3b82f6; }
+.modal-btn.green { background: var(--accent-green); }
+.modal-btn.red   { background: var(--accent-red); }
+.modal-btn.blue  { background: var(--accent-blue); }
 
-/* ================= MOBITEL PRILAGODBA ================= */
-@media (max-width: 768px) {
+/* Emotikon modal mreža */
+.all-emojis-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.all-emojis-grid button {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 20px;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.all-emojis-grid button:hover {
+  border-color: var(--accent-blue);
+  transform: scale(1.1);
+}
+
+/* ======================== MOBITEL PRILAGODBA ======================== */
+#btnToggleUsers {
+  display: none;
+}
+
+@media (max-width: 780px) {
   .chat-header {
-    flex-direction: column;
-    align-items: stretch;
+    flex-wrap: wrap;
     padding: 6px 8px;
     gap: 6px;
   }
 
-  .header-controls {
-    justify-content: space-between;
+  .header-tools {
+    order: 1;
     width: 100%;
+    justify-content: flex-end;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .room-tabs-bar {
+  .header-tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rooms-bar, #roomTabs {
+    order: 2;
     width: 100%;
-    padding-top: 4px;
     border-top: 1px solid var(--border-color);
+    padding-top: 5px;
+  }
+
+  #btnToggleUsers {
+    display: inline-flex;
   }
 
   .users-sidebar {
-    position: fixed;
-    top: 86px;
+    position: absolute;
+    top: 0;
     right: 0;
-    bottom: 96px;
-    width: 240px;
-    z-index: 50;
+    bottom: 0;
+    width: 255px;
+    z-index: 30;
     transform: translateX(100%);
     transition: transform 0.22s ease;
-    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.5);
+    box-shadow: -10px 0 30px rgba(0, 0, 0, 0.5);
   }
 
   .users-sidebar.open {
@@ -880,5 +1020,9 @@ html, body {
 
   .chat-img {
     max-width: 210px;
+  }
+
+  #btnSend {
+    padding: 0 13px;
   }
 }
