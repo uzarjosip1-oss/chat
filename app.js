@@ -38,7 +38,7 @@ function renderFlagsIfNeeded(el) {
   }
 }
 
-// RADIO PLAYER (ČISTI HTTPS STREAMOVI ZA SVE TOP POSTAJE)
+// RADIO PLAYER (TOP POSTAJE - ČISTI HTTPS + HLS PODRŠKA)
 const RADIO_STATIONS = {
   otvoreni: {
     name: 'Otvoreni Radio',
@@ -62,48 +62,52 @@ const RADIO_STATIONS = {
   },
   enter: {
     name: 'Enter Zagreb',
-    urls: ['https://audio.social3.hr/listen/enter_mp3_256/stream', 'https://audio.social3.hr/listen/enter_aac/stream']
+    urls: ['https://audio.social3.hr/listen/enter_mp3_256/stream', 'https://live.enterzagreb.hr/enter']
   },
   dalmacija: {
     name: 'Radio Dalmacija',
-    urls: ['https://c5.hostingcentar.com/streams/dalmacija/', 'https://shoutcast.pondi.hr:8000/stream']
+    urls: [
+      'https://stream.radiodalmacija.hr/hls/dalmacija.m3u8',
+      'https://live.radiodalmacija.hr/hls/dalmacija.m3u8',
+      'https://shoutcast.pondi.hr:8000/stream',
+      'https://shoutcast.pondi.hr:8000/;'
+    ]
   },
   banovina: {
     name: 'Radio Banovina',
-    urls: ['https://c5.hostingcentar.com/streams/banovina/', 'https://stream1.radio-banovina.hr:8004/stream']
+    urls: [
+      'https://stream1.radio-banovina.hr:8004/;',
+      'https://stream1.radio-banovina.hr:8004/stream',
+      'https://stream.radio-banovina.hr:8004/;',
+      'https://stream1.radio-banovina.hr:8006/;'
+    ]
   },
-  hr1: {
+  hrt1: {
     name: 'HRT Radio 1',
-    urls: ['https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1.mp3', 'https://25643.live.streamtheworld.com/PROGRAM1.mp3']
+    urls: ['https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1.mp3']
   }
 };
 
 let radioPlaying = false;
 let radioStreamIdx = 0;
 let radioSessionId = 0;
+let hlsInstance = null;
 
 function getRadioAudio() {
-  let aud = document.getElementById('radioAudio');
-  if (!aud) {
-    aud = document.createElement('audio');
-    aud.id = 'radioAudio';
-    aud.preload = 'none';
-    aud.setAttribute('playsinline', '');
-    aud.style.display = 'none';
-    document.body.appendChild(aud);
-  }
-  const savedVol = localStorage.getItem('chatRadioVol');
-  const volNum = savedVol !== null ? Number(savedVol) : 65;
-  aud.volume = Math.max(0, Math.min(1, volNum / 100));
-  const slider = document.getElementById('radioVol');
-  if (slider && Number(slider.value) !== volNum) slider.value = volNum;
-  return aud;
+  return document.getElementById('radioAudio');
 }
 
-function updateRadioBtnUI(isActive) {
+function destroyHlsInstance() {
+  if (hlsInstance) {
+    try { hlsInstance.destroy(); } catch (_) {}
+    hlsInstance = null;
+  }
+}
+
+function updateRadioBtnUI(isPlaying) {
   const btn = document.getElementById('btnRadioPlay');
   if (!btn) return;
-  if (isActive) {
+  if (isPlaying) {
     btn.textContent = '⏹ Stop';
     btn.classList.add('danger');
   } else {
@@ -117,7 +121,6 @@ function toggleRadioBar() {
   if (!bar) return;
   const isOpen = bar.style.display === 'flex';
   bar.style.display = isOpen ? 'none' : 'flex';
-  if (!isOpen) getRadioAudio();
 }
 
 function setRadioStatusText(txt) {
@@ -125,17 +128,39 @@ function setRadioStatusText(txt) {
   if (el) el.textContent = txt;
 }
 
+function applySavedRadioVolume() {
+  const aud = getRadioAudio();
+  const volSlider = document.getElementById('radioVol');
+  const saved = localStorage.getItem('chatRadioVol');
+  const val = saved !== null ? Number(saved) : (volSlider ? Number(volSlider.value) : 65);
+  if (volSlider) volSlider.value = val;
+  if (aud) aud.volume = Math.max(0, Math.min(1, val / 100));
+}
+
+function setRadioVolume(val) {
+  const num = Math.max(0, Math.min(100, Number(val)));
+  localStorage.setItem('chatRadioVol', String(num));
+  const aud = getRadioAudio();
+  if (aud) {
+    aud.muted = (num === 0);
+    aud.volume = num / 100;
+  }
+}
+
 function stopRadioClean() {
   radioSessionId++;
   radioPlaying = false;
+  destroyHlsInstance();
   const aud = getRadioAudio();
-  aud.onplaying = null;
-  aud.onerror = null;
-  aud.onwaiting = null;
-  try { aud.pause(); } catch (_) {}
-  aud.removeAttribute('src');
-  try { aud.load(); } catch (_) {}
+  if (aud) {
+    aud.onplaying = null;
+    aud.onerror = null;
+    aud.pause();
+    aud.removeAttribute('src');
+    aud.load();
+  }
   updateRadioBtnUI(false);
+  setRadioStatusText('Zaustavljeno');
 }
 
 function playSelectedStation(resetFallback = true) {
@@ -145,6 +170,8 @@ function playSelectedStation(resetFallback = true) {
   if (resetFallback) radioStreamIdx = 0;
 
   const aud = getRadioAudio();
+  if (!aud) return;
+
   const url = st.urls[radioStreamIdx];
   if (!url) {
     stopRadioClean();
@@ -152,26 +179,21 @@ function playSelectedStation(resetFallback = true) {
     return;
   }
 
-  radioSessionId++;
-  const sid = radioSessionId;
+  const mySession = ++radioSessionId;
   radioPlaying = true;
   updateRadioBtnUI(true);
+  applySavedRadioVolume();
   setRadioStatusText('Spajanje: ' + st.name + '...');
 
-  aud.onplaying = () => {
-    if (sid !== radioSessionId) return;
-    radioPlaying = true;
-    updateRadioBtnUI(true);
-    setRadioStatusText('🎵 Svira: ' + st.name);
-  };
+  destroyHlsInstance();
+  aud.onplaying = null;
+  aud.onerror = null;
+  aud.pause();
+  aud.removeAttribute('src');
+  aud.load();
 
-  aud.onwaiting = () => {
-    if (sid !== radioSessionId) return;
-    setRadioStatusText('⏳ Učitavanje: ' + st.name + '...');
-  };
-
-  aud.onerror = () => {
-    if (sid !== radioSessionId || !radioPlaying) return;
+  const tryNextStream = () => {
+    if (mySession !== radioSessionId || !radioPlaying) return;
     radioStreamIdx++;
     if (radioStreamIdx < st.urls.length) {
       playSelectedStation(false);
@@ -181,32 +203,43 @@ function playSelectedStation(resetFallback = true) {
     }
   };
 
-  try { aud.pause(); } catch (_) {}
-  aud.src = url;
-  const playPromise = aud.play();
-  if (playPromise && typeof playPromise.then === 'function') {
-    playPromise.then(() => {
-      if (sid !== radioSessionId) return;
-      radioPlaying = true;
-      updateRadioBtnUI(true);
-      setRadioStatusText('🎵 Svira: ' + st.name);
-    }).catch(() => {
-      if (sid !== radioSessionId) return;
-      radioStreamIdx++;
-      if (radioStreamIdx < st.urls.length) {
-        playSelectedStation(false);
-      } else {
-        stopRadioClean();
-        setRadioStatusText('Klikni Slušaj');
+  aud.onplaying = () => {
+    if (mySession !== radioSessionId) return;
+    setRadioStatusText('🎵 Svira: ' + st.name);
+  };
+
+  aud.onerror = () => {
+    tryNextStream();
+  };
+
+  if (url.includes('.m3u8') && typeof Hls !== 'undefined' && Hls.isSupported()) {
+    hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true });
+    hlsInstance.loadSource(url);
+    hlsInstance.attachMedia(aud);
+    hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+      if (mySession !== radioSessionId) return;
+      aud.play().catch(() => tryNextStream());
+    });
+    hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+      if (data && data.fatal) {
+        tryNextStream();
       }
     });
+  } else {
+    aud.src = url;
+    const playPromise = aud.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        if (mySession !== radioSessionId) return;
+        tryNextStream();
+      });
+    }
   }
 }
 
 function toggleRadioPlay() {
   if (radioPlaying) {
     stopRadioClean();
-    setRadioStatusText('Zaustavljeno');
   } else {
     playSelectedStation(true);
   }
@@ -216,12 +249,7 @@ function changeRadioStation() {
   playSelectedStation(true);
 }
 
-function setRadioVolume(val) {
-  const num = Math.max(0, Math.min(100, Number(val)));
-  localStorage.setItem('chatRadioVol', String(num));
-  const aud = document.getElementById('radioAudio');
-  if (aud) aud.volume = num / 100;
-}
+applySavedRadioVolume();
 
 if (localStorage.getItem('chatTheme') === 'light') {
   document.body.classList.add('light');
@@ -477,7 +505,6 @@ function enterChat() {
     updateRoleUI();
     applyPinnedNotice(res.pinnedNotice);
     renderMainHistory(res.history || res.mainHistory);
-    getRadioAudio();
     syncMobileViewport();
   });
 }
@@ -1241,4 +1268,4 @@ socket.on('adminData', data => {
 });
 
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
+function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }

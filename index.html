@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
   <title>Balkanci Chat</title>
-  <link rel="stylesheet" href="/style.css?v=8.5" />
+  <link rel="stylesheet" href="/style.css?v=8.6" />
   <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
 
@@ -65,7 +66,7 @@
           <option value="enter">Enter Zagreb</option>
           <option value="dalmacija">Radio Dalmacija</option>
           <option value="banovina">Radio Banovina</option>
-          <option value="hr1">HRT Radio 1</option>
+          <option value="hrt1">HRT Radio 1</option>
         </select>
         <button type="button" id="btnRadioPlay" class="hdr-btn" onclick="toggleRadioPlay()">▶️ Slušaj</button>
         <span id="radioStatus" style="font-size:11px; color:var(--muted);">Spremno</span>
@@ -198,6 +199,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=8.5"></script>
+  <script src="/app.js?v=8.6"></script>
 </body>
 </html>
