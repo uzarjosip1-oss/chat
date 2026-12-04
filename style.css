@@ -18,30 +18,10 @@ body.light {
   --muted: #5c667a;
   --accent: #2563eb;
 }
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
-}
-html, body {
-  background: var(--bg);
-  color: var(--text);
-  height: 100dvh;
-  max-height: 100dvh;
-  overflow: hidden;
-  overscroll-behavior: none;
-  display: flex;
-  flex-direction: column;
-}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+html, body { background: var(--bg); color: var(--text); height: 100dvh; max-height: 100dvh; overflow: hidden; overscroll-behavior: none; display: flex; flex-direction: column; }
 
-img.emoji {
-  height: 1.2em;
-  width: 1.2em;
-  margin: 0 0.06em;
-  vertical-align: -0.2em;
-  display: inline-block;
-}
+img.emoji { height: 1.2em; width: 1.2em; margin: 0 0.08em; vertical-align: -0.22em; display: inline-block; }
 
 /* PRIJAVA */
 #loginScreen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
@@ -73,6 +53,16 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .hdr-btn { background: var(--btn); color: var(--text); border: 1px solid var(--border); padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 12px; white-space: nowrap; }
 .hdr-btn.warn { background: #ff8c00; color: #11111b; border: none; font-weight: bold; }
 .hdr-btn.danger { background: #ff3b30; color: #fff; border: none; font-weight: bold; }
+.hdr-btn.radio-on { background: #2ecc71; color: #11111b; border: none; font-weight: bold; }
+
+/* UGRAĐENI RADIO PLAYER */
+#radioBar { display: none; background: var(--card); border-bottom: 1px solid var(--border); padding: 6px 10px; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; font-size: 12px; }
+#radioStationSel { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 12px; max-width: 210px; }
+#radioPlayBtn { background: #2ecc71; color: #11111b; border: none; border-radius: 6px; padding: 5px 10px; font-weight: bold; font-size: 12px; cursor: pointer; }
+#radioPlayBtn.playing { background: #ff3b30; color: #fff; }
+#radioVol { width: 75px; accent-color: var(--accent); cursor: pointer; }
+#radioStatus { color: var(--muted); font-size: 11px; flex: 1; min-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-close { background: transparent; border: none; color: var(--muted); font-size: 14px; cursor: pointer; padding: 2px 5px; }
 
 /* PRIKVAČENA OBAVIJEST (TOČNO ŠIRINE MAIN PROZORA) */
 #pinnedNoticeBar { display: none; width: 100%; max-width: 100%; background: rgba(137, 180, 250, 0.16); border-bottom: 1px solid var(--accent); padding: 7px 10px; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; flex-shrink: 0; }
@@ -112,7 +102,7 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .bottom-dock { width: 100%; flex-shrink: 0; display: flex; flex-direction: column; background: var(--panel); z-index: 20; }
 
 #replyBar { display: none; background: var(--card); border-top: 1px solid var(--border); padding: 6px 10px; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
-#replyBar button { background: transparent; border: none; color: #ff3b30; font-weight: bold; cursor: pointer; font-size: 14px; flex-shrink: 0; }
+#replyBar button { background: transparent; border: none; color: #ff3b30; font-weight: bold; cursor: pointer; font-size: 14px; }
 
 /* YOUTUBE, SLIKE I GLASOVNE PORUKE */
 .yt-box { margin-top: 6px; width: 100%; max-width: 420px; }
@@ -160,12 +150,12 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
 .em-cat-grid { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .input-bar { width: 100%; background: var(--panel); padding: 8px; display: flex; gap: 6px; border-top: 1px solid var(--border); align-items: center; }
-.img-btn { background: var(--btn); color: var(--text); border: none; padding: 9px 10px; border-radius: 8px; font-size: 16px; cursor: pointer; flex-shrink: 0; font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+.img-btn { background: var(--btn); color: var(--text); border: none; padding: 9px 10px; border-radius: 8px; font-size: 15px; cursor: pointer; flex-shrink: 0; line-height: 1; }
 .img-btn.recording { background: #ff3b30; color: #fff; font-size: 12px; font-weight: bold; animation: pulse 1s infinite; }
-#msgInput { flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 16px; min-width: 0; font-family: system-ui, -apple-system, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
-#sendBtn { background: var(--accent); color: #fff; border: none; padding: 10px 15px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; flex-shrink: 0; }
+#msgInput { flex: 1; padding: 10px 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 16px; min-width: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+#sendBtn { background: var(--accent); color: #fff; border: none; padding: 10px 14px; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; flex-shrink: 0; }
 
-/* PRILAGODBA ZA MOBITEL */
+/* PRILAGODBA ZA MOBITEL (DVOREDNO ZAGLAVLJE + ŠIROKI UNOS NA DNU) */
 @media (max-width: 700px) {
   header { flex-direction: column; align-items: stretch; padding: 6px; gap: 6px; }
   .hdr-controls { justify-content: space-between; overflow-x: auto; scrollbar-width: none; }
@@ -176,8 +166,8 @@ header { background: var(--panel); padding: 7px 8px; display: flex; align-items:
   #userSidebar.narrow { width: 64px; }
   .yt-box { max-width: 100%; }
   .input-bar { padding: 6px; gap: 4px; }
-  .img-btn { padding: 8px 7px; font-size: 15px; border-radius: 7px; }
-  #msgInput { padding: 9px 10px; }
+  .img-btn { padding: 8px 7px; font-size: 14px; border-radius: 7px; }
+  #msgInput { padding: 9px 9px; }
   #sendBtn { padding: 9px 11px; font-size: 13px; }
 }
 

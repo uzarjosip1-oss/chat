@@ -20,18 +20,21 @@ const pvtUnread = new Set();
 const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
 sessionStorage.setItem('chatToken', sessionToken);
 
-const isWindowsPC = /Windows/i.test(navigator.userAgent || '');
-
+// TWEMOJI ZASTAVE ZA WINDOWS PC
 function renderFlagsIfNeeded(el) {
-  if (!isWindowsPC || !el || typeof window.twemoji === 'undefined') return;
+  if (!el || typeof twemoji === 'undefined') return;
+  const isWin = /Win/i.test(navigator.platform || navigator.userAgent || '');
+  if (!isWin) return;
   try {
-    window.twemoji.parse(el, {
+    twemoji.parse(el, {
       folder: 'svg',
       ext: '.svg',
-      callback: (icon, options) => {
-        // Pretvara samo regionalne indikatore (zastave država: 1f1e6-1f1ff)
-        if (!/^1f1[ef][0-9a-f]-1f1[ef][0-9a-f]$/i.test(icon)) return false;
-        return ''.concat(options.base, options.size, '/', icon, options.ext);
+      callback: (icon) => {
+        // Pretvori samo regionalne indikatore (zastave 1f1e6 - 1f1ff)
+        if (/^1f1[ef][0-9a-f]-1f1[ef][0-9a-f]$/i.test(icon)) {
+          return 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/' + icon + '.svg';
+        }
+        return false;
       }
     });
   } catch (_) {}
@@ -97,13 +100,11 @@ function initEmojis() {
 
   listToShow.forEach(e => {
     const b = document.createElement('button');
-    b.type = 'button';
     b.className = 'em-btn'; b.textContent = e;
     b.onclick = () => addEmoji(e);
     qBox.appendChild(b);
   });
   const more = document.createElement('button');
-  more.type = 'button';
   more.className = 'em-more'; more.textContent = '😊 Više (300+)';
   more.onclick = e => { e.stopPropagation(); document.getElementById('emojiPopup')?.classList.toggle('open'); };
   qBox.appendChild(more);
@@ -115,7 +116,6 @@ function initEmojis() {
     grid.className = 'em-cat-grid';
     cat.list.forEach(e => {
       const b = document.createElement('button');
-      b.type = 'button';
       b.className = 'em-btn'; b.textContent = e;
       b.onclick = () => addEmoji(e);
       grid.appendChild(b);
@@ -140,6 +140,157 @@ function addEmoji(e) {
   if (!inp) return;
   inp.value += e;
   inp.focus();
+}
+
+// UGRAĐENI RADIO PLAYER (OTVORENI, BRAVO!/NARODNI, ANTENA, EXTRA FM, DALMACIJA, BANOVINA)
+const RADIO_STATIONS = {
+  otvoreni: {
+    name: 'Otvoreni Radio',
+    urls: [
+      'https://stream.otvoreni.hr/otvoreni',
+      'https://c2.hostingcentar.com/streams/otvoreni/'
+    ]
+  },
+  bravo: {
+    name: 'Bravo! (ex Narodni)',
+    urls: [
+      'https://c5.hostingcentar.com/streams/bravo/',
+      'https://live.bravo.hr/bravo'
+    ]
+  },
+  antena: {
+    name: 'Antena Zagreb',
+    urls: [
+      'https://live.antenazagreb.hr/antenazagreb',
+      'https://c5.hostingcentar.com/streams/antenazagreb/'
+    ]
+  },
+  extrafm: {
+    name: 'Extra FM',
+    urls: [
+      'https://streams.extrafm.hr/extra',
+      'https://c5.hostingcentar.com/streams/extrafm/'
+    ]
+  },
+  dalmacija: {
+    name: 'Radio Dalmacija',
+    urls: [
+      'https://shoutcast.pondi.hr:8000/stream',
+      'https://c5.hostingcentar.com/streams/dalmacija/'
+    ]
+  },
+  banovina: {
+    name: 'Radio Banovina',
+    urls: [
+      'https://stream1.radio-banovina.hr:9998/stream',
+      'https://c2.hostingcentar.com/streams/banovina/'
+    ]
+  }
+};
+
+let radioAudio = null;
+let radioPlaying = false;
+let radioUrlIndex = 0;
+
+function ensureRadioAudio() {
+  if (!radioAudio) {
+    radioAudio = new Audio();
+    radioAudio.crossOrigin = 'anonymous';
+    radioAudio.preload = 'none';
+    const volEl = document.getElementById('radioVol');
+    radioAudio.volume = volEl ? Number(volEl.value) / 100 : 0.7;
+
+    radioAudio.addEventListener('playing', () => {
+      radioPlaying = true;
+      updateRadioUI('🔊 Svira uživo');
+    });
+
+    radioAudio.addEventListener('waiting', () => {
+      if (radioPlaying) updateRadioUI('⏳ Učitavanje...');
+    });
+
+    radioAudio.addEventListener('error', () => {
+      if (!radioPlaying) return;
+      const sel = document.getElementById('radioSelect');
+      const key = sel ? sel.value : 'otvoreni';
+      const st = RADIO_STATIONS[key];
+      if (st && radioUrlIndex + 1 < st.urls.length) {
+        radioUrlIndex++;
+        radioAudio.src = st.urls[radioUrlIndex];
+        radioAudio.play().catch(() => {});
+      } else {
+        radioPlaying = false;
+        updateRadioUI('⚠️ Stream nedostupan');
+      }
+    });
+  }
+  return radioAudio;
+}
+
+function updateRadioUI(statusText) {
+  const playBtn = document.getElementById('radioPlayBtn');
+  const stEl = document.getElementById('radioStatus');
+  const hdrBtn = document.getElementById('btnRadioToggle');
+  if (playBtn) playBtn.textContent = radioPlaying ? '⏹ Stop' : '▶ Pusti';
+  if (stEl && statusText !== undefined) stEl.textContent = statusText;
+  if (hdrBtn) {
+    hdrBtn.style.background = radioPlaying ? '#2ecc71' : '';
+    hdrBtn.style.color = radioPlaying ? '#11111b' : '';
+    hdrBtn.style.fontWeight = radioPlaying ? 'bold' : '';
+  }
+}
+
+function toggleRadioBar() {
+  const bar = document.getElementById('radioBar');
+  if (!bar) return;
+  const isOpen = bar.style.display === 'flex';
+  bar.style.display = isOpen ? 'none' : 'flex';
+}
+
+function toggleRadioPlay() {
+  const aud = ensureRadioAudio();
+  if (radioPlaying) {
+    radioPlaying = false;
+    aud.pause();
+    aud.removeAttribute('src');
+    aud.load();
+    updateRadioUI('Zaustavljeno');
+    return;
+  }
+  const sel = document.getElementById('radioSelect');
+  const key = sel ? sel.value : 'otvoreni';
+  const st = RADIO_STATIONS[key] || RADIO_STATIONS.otvoreni;
+  radioUrlIndex = 0;
+  radioPlaying = true;
+  updateRadioUI('⏳ Spajanje...');
+  aud.src = st.urls[0];
+  aud.play().catch(() => {
+    radioPlaying = false;
+    updateRadioUI('Klikni Pusti');
+  });
+}
+
+function changeRadioStation() {
+  if (!radioPlaying) {
+    updateRadioUI('Spremno');
+    return;
+  }
+  const aud = ensureRadioAudio();
+  const sel = document.getElementById('radioSelect');
+  const key = sel ? sel.value : 'otvoreni';
+  const st = RADIO_STATIONS[key] || RADIO_STATIONS.otvoreni;
+  radioUrlIndex = 0;
+  updateRadioUI('⏳ Spajanje...');
+  aud.src = st.urls[0];
+  aud.play().catch(() => {
+    radioPlaying = false;
+    updateRadioUI('⚠️ Greška');
+  });
+}
+
+function setRadioVolume(val) {
+  const aud = ensureRadioAudio();
+  aud.volume = Math.max(0, Math.min(1, Number(val) / 100));
 }
 
 function playPing(high = false) {
@@ -321,6 +472,7 @@ document.getElementById('msgInput')?.addEventListener('keydown', e => {
   }
 });
 
+// NE BRIŠEMO SOBU PRI RECONNECTU / POVRATKU NA TAB DA YOUTUBE NE STANE
 socket.on('connect', () => {
   const st = document.getElementById('connStatus');
   if (st) {
@@ -361,7 +513,6 @@ socket.on('roleUpdated', data => {
   renderUsers();
 });
 
-// Povratak na tab NE briše poruke i NE zaustavlja YouTube video
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && me) {
     if (!socket.connected) {
@@ -377,6 +528,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function logout() {
+  if (radioPlaying && radioAudio) {
+    radioPlaying = false;
+    radioAudio.pause();
+  }
   socket.emit('explicitLogout');
   sessionStorage.removeItem('chatUser');
   setTimeout(() => location.reload(), 120);
@@ -646,10 +801,10 @@ function renderPubMessage(data, silent = false) {
 
   const body = document.createElement('div');
   body.innerHTML = quoteHtml + data.html;
+  renderFlagsIfNeeded(body);
 
   div.appendChild(meta);
   div.appendChild(body);
-  renderFlagsIfNeeded(div);
   box.appendChild(div);
 
   if (!silent) {
@@ -698,10 +853,10 @@ function renderPvtMessage(data, silent = false) {
 
   const body = document.createElement('div');
   body.innerHTML = quoteHtml + data.html;
+  renderFlagsIfNeeded(body);
 
   div.appendChild(meta);
   div.appendChild(body);
-  renderFlagsIfNeeded(div);
   box.appendChild(div);
 
   if (!silent) {
@@ -972,8 +1127,8 @@ function renderUsers() {
       stDiv.className = 'u-status';
       const stateLabel = stState === 'busy' ? '🔴 Zauzeto' : (stState === 'away' ? '🟡 Odsutan' : '🟢');
       stDiv.textContent = stText ? `${stateLabel} • ${stText}` : stateLabel;
-      stDiv.onclick = row.onclick;
       renderFlagsIfNeeded(stDiv);
+      stDiv.onclick = row.onclick;
       item.appendChild(stDiv);
     }
 
@@ -1068,4 +1223,4 @@ socket.on('adminData', data => {
 });
 
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }
+function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
