@@ -18,6 +18,9 @@ const DATA_FILE = path.join(__dirname, 'chat-data.json');
 const GIST_ID = process.env.GIST_ID || '';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 
+const MAIN_HISTORY_LIMIT = 200;
+const PVT_HISTORY_LIMIT = 150;
+
 const COLORS = [
   '#ff3b30', '#2ecc71', '#3498db', '#f1c40f', '#ff8c00', '#9b59b6',
   '#ff4da6', '#00d2d3', '#ffffff', '#27ae60', '#f38ba8', '#89b4fa',
@@ -34,9 +37,24 @@ let store = {
   pinnedNotice: ''
 };
 
-// Povijest poruka u memoriji (zadnjih 100 po sobi)
+// Povijest poruka u memoriji (zadnjih 200 za main, 150 po PVT sobi)
 let mainHistory = [];
 let pvtHistory = {}; // "nameA__nameB" -> [msgObj]
+
+function pushMainHistory(msgObj) {
+  mainHistory.push(msgObj);
+  if (mainHistory.length > MAIN_HISTORY_LIMIT) {
+    mainHistory = mainHistory.slice(-MAIN_HISTORY_LIMIT);
+  }
+}
+
+function pushPvtHistory(key, msgObj) {
+  if (!pvtHistory[key]) pvtHistory[key] = [];
+  pvtHistory[key].push(msgObj);
+  if (pvtHistory[key].length > PVT_HISTORY_LIMIT) {
+    pvtHistory[key] = pvtHistory[key].slice(-PVT_HISTORY_LIMIT);
+  }
+}
 
 function normalizeNotice(val) {
   if (!val) return '';
@@ -159,21 +177,21 @@ function isUserMod(lowerName) {
   return lowerName !== 'admin' && store.moderators.includes(lowerName);
 }
 
-function kickExistingSession(lowerName) {
-  for (const [sid, u] of Array.from(usersBySocket.entries())) {
-    if (u.name.toLowerCase() === lowerName) {
-      if (u.token && sessionsByToken.has(u.token)) {
-        const s = sessionsByToken.get(u.token);
-        if (s?.timer) clearTimeout(s.timer);
-        sessionsByToken.delete(u.token);
+function kickExistingSession(lowerName, reasonMsg) {
+  for (const [sid, existing] of usersBySocket.entries()) {
+    if (existing.name.toLowerCase() === lowerName) {
+      if (existing.token && sessionsByToken.has(existing.token)) {
+        const oldSess = sessionsByToken.get(existing.token);
+        if (oldSess?.timer) clearTimeout(oldSess.timer);
+        sessionsByToken.delete(existing.token);
       }
-      io.to(sid).emit('forceLogout', 'Prijavili ste se s drugog uređaja ili kartice.');
+      io.to(sid).emit('forceLogout', reasonMsg || 'Prijavili ste se s drugog uređaja ili kartice.');
       usersBySocket.delete(sid);
     }
   }
-  for (const [tok, s] of Array.from(sessionsByToken.entries())) {
-    if (s?.userObj?.name?.toLowerCase() === lowerName) {
-      if (s.timer) clearTimeout(s.timer);
+  for (const [tok, sess] of sessionsByToken.entries()) {
+    if (sess?.userObj?.name?.toLowerCase() === lowerName) {
+      if (sess.timer) clearTimeout(sess.timer);
       sessionsByToken.delete(tok);
     }
   }
@@ -199,6 +217,7 @@ function broadcastUsers() {
       statusText: u.statusText || ''
     });
   }
+  // Admin uvijek prvi, zatim Moderatori, zatim ostali
   list.sort((a, b) => {
     if (a.isAdmin !== b.isAdmin) return a.isAdmin ? -1 : 1;
     if (a.isMod !== b.isMod) return a.isMod ? -1 : 1;
@@ -258,22 +277,27 @@ function extractYouTubeId(url) {
   return null;
 }
 
-// Automatsko pretvaranje najčešćih tekstualnih kodova u smajlije (bez diranja linkova)
+const EMOTICON_RULES = [
+  [/:'\-\(|:'\(/g, '😭'],
+  [/:\-\)|:\)/g, '😊'],
+  [/:\-D|:D|xD|XD/g, '😂'],
+  [/;\-\)|;\)/g, '😉'],
+  [/:\-\(|:\(/g, '😢'],
+  [/:\-P|:P|:\-p|:p/g, '😛'],
+  [/:\-O|:O|:\-o|:o/g, '😮'],
+  [/:\-\*|:\*/g, '😘'],
+  [/<\/3/g, '💔'],
+  [/<3/g, '❤️'],
+  [/B\)|8\)/g, '😎'],
+  [/:\-\/|:\//g, '😕']
+];
+
 function convertTextEmoticons(seg) {
-  return String(seg || '')
-    .replace(/(^|\s):'-?\((?=\s|$|[.,!?])/g, '$1😭')
-    .replace(/(^|\s):-?\)(?=\s|$|[.,!?])/g, '$1😊')
-    .replace(/(^|\s):-?D(?=\s|$|[.,!?])/g, '$1😂')
-    .replace(/(^|\s)[xX]D(?=\s|$|[.,!?])/g, '$1😂')
-    .replace(/(^|\s);-?\)(?=\s|$|[.,!?])/g, '$1😉')
-    .replace(/(^|\s):-?\((?=\s|$|[.,!?])/g, '$1😢')
-    .replace(/(^|\s):-?[Pp](?=\s|$|[.,!?])/g, '$1😛')
-    .replace(/(^|\s):-?[Oo](?=\s|$|[.,!?])/g, '$1😮')
-    .replace(/(^|\s):-?\*(?=\s|$|[.,!?])/g, '$1😘')
-    .replace(/(^|\s)<\/3(?=\s|$|[.,!?])/g, '$1💔')
-    .replace(/(^|\s)<3(?=\s|$|[.,!?])/g, '$1❤️')
-    .replace(/(^|\s)[B8]-?\)(?=\s|$|[.,!?])/g, '$1😎')
-    .replace(/(^|\s):-?\/(?=\s|$|[.,!?])/g, '$1😕');
+  let out = seg;
+  for (const [regex, emoji] of EMOTICON_RULES) {
+    out = out.replace(regex, emoji);
+  }
+  return out;
 }
 
 function formatMessage(rawText) {
@@ -311,13 +335,27 @@ function sanitizeReply(rawReply) {
   if (!rawReply || typeof rawReply !== 'object' || !rawReply.author) return null;
   const author = String(rawReply.author).trim().slice(0, 25);
   if (!author) return null;
-  const snippet = String(rawReply.snippet || rawReply.text || '').trim().slice(0, 120);
-  const rawImg = String(rawReply.image || '').trim();
+  const snippet = String(rawReply.text || rawReply.snippet || '').trim().slice(0, 120);
+  let image = '';
+  let ytId = '';
+
   const rawYtId = String(rawReply.ytId || '').trim();
-  const ytId = /^[a-zA-Z0-9_-]{11}$/.test(rawYtId) ? rawYtId : '';
-  const isDataImg = rawImg.startsWith('data:image/') && rawImg.length < 400000;
-  const isYtThumb = /^https:\/\/img\.youtube\.com\/vi\/[a-zA-Z0-9_-]{11}\/(hqdefault|mqdefault|default)\.jpg$/.test(rawImg);
-  const image = (isDataImg || isYtThumb) ? rawImg : (ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '');
+  if (/^[a-zA-Z0-9_-]{11}$/.test(rawYtId)) {
+    ytId = rawYtId;
+    image = `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`;
+  } else {
+    const rawImg = String(rawReply.image || '').trim();
+    if (rawImg.startsWith('data:image/') && rawImg.length < 300000) {
+      image = rawImg;
+    } else {
+      const ytMatch = rawImg.match(/^https:\/\/img\.youtube\.com\/vi\/([a-zA-Z0-9_-]{11})\/(?:hqdefault|mqdefault|default)\.jpg$/);
+      if (ytMatch) {
+        ytId = ytMatch[1];
+        image = rawImg;
+      }
+    }
+  }
+
   return { author, text: snippet, snippet, image, ytId };
 }
 
@@ -335,19 +373,6 @@ function checkFlood(user, isMedia) {
   }
   floodTracker.set(key, rec);
   return true;
-}
-
-// Pravilo brisanja u glavnoj sobi:
-// 1) Admin može obrisati SVE
-// 2) Moderator može obrisati SVOJE + SVE ostale osim Adminovih
-// 3) Običan korisnik / Gost može obrisati SVOJ VLASTITI post
-function canUserDeleteMainMsg(user, msg) {
-  if (!user || !msg) return false;
-  if (user.isAdmin) return true;
-  const isOwn = String(msg.from || '').toLowerCase() === user.name.toLowerCase();
-  if (isOwn) return true;
-  if (user.isMod && !msg.isAdmin) return true;
-  return false;
 }
 
 // Rute za datoteke i PWA
@@ -421,7 +446,7 @@ io.on('connection', socket => {
       if (pass !== ADMIN_PASS) {
         return cb?.({ ok: false, err: 'Pogrešna admin lozinka.' });
       }
-      kickExistingSession('admin');
+      kickExistingSession('admin', 'Admin se ponovno prijavio s drugog uređaja ili kartice.');
       isAdmin = true;
       finalName = 'Admin';
       finalColor = reqColor || '#f9e2af';
@@ -429,13 +454,13 @@ io.on('connection', socket => {
       if (lower === 'admin' || store.registered[lower]) {
         return cb?.({ ok: false, err: 'Nadimak je već registriran.' });
       }
-      if (pass.length < 3) {
-        return cb?.({ ok: false, err: 'Lozinka mora imati barem 3 znaka.' });
-      }
       for (const u of usersBySocket.values()) {
         if (u.name.toLowerCase() === lower) {
           return cb?.({ ok: false, err: 'Taj nadimak je trenutno zauzet.' });
         }
+      }
+      if (pass.length < 3) {
+        return cb?.({ ok: false, err: 'Lozinka mora imati barem 3 znaka.' });
       }
       store.registered[lower] = { name: rawName, pass, color: reqColor };
       saveStore();
@@ -444,7 +469,7 @@ io.on('connection', socket => {
       if (!reg || reg.pass !== pass) {
         return cb?.({ ok: false, err: 'Pogrešan nadimak ili lozinka.' });
       }
-      kickExistingSession(lower);
+      kickExistingSession(lower, 'Prijavili ste se s drugog uređaja ili kartice.');
       finalName = reg.name;
       finalColor = reg.color || reqColor;
     } else {
@@ -574,8 +599,7 @@ io.on('connection', socket => {
       replyTo
     };
 
-    mainHistory.push(msgObj);
-    if (mainHistory.length > 100) mainHistory = mainHistory.slice(-100);
+    pushMainHistory(msgObj);
     io.emit('pubMsg', msgObj);
   });
 
@@ -607,9 +631,7 @@ io.on('connection', socket => {
     };
 
     const key = getPvtKey(u.name, toName);
-    if (!pvtHistory[key]) pvtHistory[key] = [];
-    pvtHistory[key].push(msgObj);
-    if (pvtHistory[key].length > 100) pvtHistory[key] = pvtHistory[key].slice(-100);
+    pushPvtHistory(key, msgObj);
 
     socket.emit('pvtMsg', msgObj);
     for (const target of usersBySocket.values()) {
@@ -640,8 +662,7 @@ io.on('connection', socket => {
       html,
       replyTo
     };
-    mainHistory.push(msgObj);
-    if (mainHistory.length > 100) mainHistory = mainHistory.slice(-100);
+    pushMainHistory(msgObj);
     io.emit('pubMsg', msgObj);
   });
 
@@ -670,9 +691,7 @@ io.on('connection', socket => {
     };
 
     const key = getPvtKey(u.name, toName);
-    if (!pvtHistory[key]) pvtHistory[key] = [];
-    pvtHistory[key].push(msgObj);
-    if (pvtHistory[key].length > 100) pvtHistory[key] = pvtHistory[key].slice(-100);
+    pushPvtHistory(key, msgObj);
 
     socket.emit('pvtMsg', msgObj);
     for (const target of usersBySocket.values()) {
@@ -703,8 +722,7 @@ io.on('connection', socket => {
       html,
       replyTo
     };
-    mainHistory.push(msgObj);
-    if (mainHistory.length > 100) mainHistory = mainHistory.slice(-100);
+    pushMainHistory(msgObj);
     io.emit('pubMsg', msgObj);
   });
 
@@ -733,9 +751,7 @@ io.on('connection', socket => {
     };
 
     const key = getPvtKey(u.name, toName);
-    if (!pvtHistory[key]) pvtHistory[key] = [];
-    pvtHistory[key].push(msgObj);
-    if (pvtHistory[key].length > 100) pvtHistory[key] = pvtHistory[key].slice(-100);
+    pushPvtHistory(key, msgObj);
 
     socket.emit('pvtMsg', msgObj);
     for (const target of usersBySocket.values()) {
@@ -745,13 +761,24 @@ io.on('connection', socket => {
     }
   });
 
-  // Brisanje poruke: svatko svoje; Moderator svoje + sve osim Admina; Admin sve
+  // Pravila brisanja u glavnoj sobi:
+  // 1) Admin može obrisati SVE
+  // 2) Svatko može obrisati SVOJ VLASTITI post
+  // 3) Moderator može obrisati SVOJE + SVE ostale osim Adminovih
+  function canUserDeleteMainMsg(u, targetMsg) {
+    if (!u || !targetMsg) return false;
+    const isOwn = targetMsg.from && targetMsg.from.toLowerCase() === u.name.toLowerCase();
+    if (u.isAdmin) return true;
+    if (isOwn) return true;
+    if (u.isMod && !targetMsg.isAdmin) return true;
+    return false;
+  }
+
   socket.on('deleteMsg', payload => {
     const u = usersBySocket.get(socket.id);
     if (!u) return;
     const msgId = String(payload?.msgId || '');
     const targetMsg = mainHistory.find(m => m.msgId === msgId);
-    if (!targetMsg) return;
     if (!canUserDeleteMainMsg(u, targetMsg)) return;
     mainHistory = mainHistory.filter(m => m.msgId !== msgId);
     io.emit('msgDeleted', { msgId });
@@ -763,7 +790,7 @@ io.on('connection', socket => {
     const msgId = String(payload?.msgId || '');
     if (payload?.room === 'main') {
       const m = mainHistory.find(x => x.msgId === msgId);
-      if (m && canUserDeleteMainMsg(u, m)) {
+      if (canUserDeleteMainMsg(u, m)) {
         m.html = `<div class="deleted-img-note">🗑️ Slika je obrisana.</div>`;
         io.emit('imgDeleted', { msgId });
       }
@@ -789,7 +816,7 @@ io.on('connection', socket => {
     const msgId = String(payload?.msgId || '');
     if (payload?.room === 'main') {
       const m = mainHistory.find(x => x.msgId === msgId);
-      if (m && canUserDeleteMainMsg(u, m)) {
+      if (canUserDeleteMainMsg(u, m)) {
         m.html = `<div class="deleted-img-note">🗑️ Glasovna poruka je obrisana.</div>`;
         io.emit('voiceDeleted', { msgId });
       }
@@ -841,7 +868,10 @@ io.on('connection', socket => {
     const targetName = String(payload?.name || '').trim();
     const lower = targetName.toLowerCase();
 
+    // Nitko nikada ne može dirati Admina niti samog sebe
     if (!lower || lower === 'admin' || lower === u.name.toLowerCase()) return;
+
+    // Moderator ne može dirati drugog Moderatora
     if (!u.isAdmin && isUserMod(lower)) return;
 
     const actorTitle = u.isAdmin ? `Admin 👑 ${u.name}` : `Moderator 🛡️ ${u.name}`;
@@ -949,5 +979,5 @@ io.on('connection', socket => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Balkanci Chat v8.1 pokrenut na portu ${PORT}`);
+  console.log(`Balkanci Chat v8.2 pokrenut na portu ${PORT}`);
 });
