@@ -20,71 +20,84 @@ const pvtUnread = new Set();
 const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
 sessionStorage.setItem('chatToken', sessionToken);
 
-// TWEMOJI ZASTAVE ZA WINDOWS PC
-function renderFlagsIfNeeded(el) {
-  if (!el || typeof twemoji === 'undefined') return;
-  const isWin = /Win/i.test(navigator.platform || navigator.userAgent || '');
-  if (isWin) {
-    twemoji.parse(el, {
-      folder: 'svg',
-      ext: '.svg',
-      callback: function (icon, options) {
-        if (/^1f1e[6-9a-f]-1f1e[6-9a-f]$/i.test(icon)) {
-          return ''.concat(options.base, options.size, '/', icon, options.ext);
-        }
-        return false;
-      }
-    });
-  }
+// TWEMOJI ZASTAVE ZA WINDOWS / DESKTOP PC (UVIJEK RADI)
+function isDesktopDevice() {
+  const ua = navigator.userAgent || '';
+  return !/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
 }
 
-// RADIO PLAYER (TOP POSTAJE - ČISTI HTTPS + HLS PODRŠKA)
+function renderFlagsIfNeeded(el) {
+  if (!el || !isDesktopDevice()) return;
+  if (typeof twemoji === 'undefined') {
+    setTimeout(() => renderFlagsIfNeeded(el), 150);
+    return;
+  }
+  twemoji.parse(el, {
+    folder: 'svg',
+    ext: '.svg',
+    callback: function (icon, options) {
+      if (/^1f1e[6-9a-f]-1f1e[6-9a-f]$/i.test(icon) || /^1f1f[0-9a-f]-1f1[ef][0-9a-f]$/i.test(icon) || /^1f1e[6-9a-f]-1f1f[0-9a-f]$/i.test(icon) || /^1f1f[0-9a-f]-1f1e[6-9a-f]$/i.test(icon) || /^1f3f4/i.test(icon)) {
+        return ''.concat(options.base, options.size, '/', icon, options.ext);
+      }
+      return false;
+    }
+  });
+}
+
+window.addEventListener('load', () => {
+  renderFlagsIfNeeded(document.getElementById('quickEmojis'));
+  renderFlagsIfNeeded(document.getElementById('emojiPopBody'));
+  renderFlagsIfNeeded(document.getElementById('room-main'));
+});
+
+// RADIO PLAYER (7 PROVJERENIH TOP POSTAJA)
 const RADIO_STATIONS = {
   otvoreni: {
     name: 'Otvoreni Radio',
-    urls: ['https://stream.otvoreni.hr/otvoreni']
+    urls: [
+      'https://stream.otvoreni.hr/otvoreni'
+    ]
   },
   bravo: {
     name: 'Bravo! (ex Narodni)',
-    urls: ['https://c5.hostingcentar.com/streams/bravo/', 'https://live.bravo.hr/bravo']
+    urls: [
+      'https://c5.hostingcentar.com/streams/bravo/',
+      'https://live.bravo.hr/bravo'
+    ]
   },
   antena: {
     name: 'Antena Zagreb',
-    urls: ['https://c5.hostingcentar.com/proxy/antena_acc/stream', 'https://live.antenazagreb.hr/antenazagreb']
+    urls: [
+      'https://c5.hostingcentar.com/proxy/antena_acc/stream',
+      'https://live.antenazagreb.hr/antenazagreb'
+    ]
   },
   extrafm: {
     name: 'Extra FM',
-    urls: ['https://audio.social3.hr/listen/extra_aac/stream', 'https://audio.social3.hr/listen/extra_mp3/stream']
+    urls: [
+      'https://audio.social3.hr/listen/extra_aac/stream',
+      'https://audio.social3.hr/listen/extra_mp3/stream'
+    ]
   },
   topradio: {
     name: 'Top Radio',
-    urls: ['https://c5.hostingcentar.com/streams/topradio/']
+    urls: [
+      'https://c5.hostingcentar.com/streams/topradio/'
+    ]
   },
   enter: {
     name: 'Enter Zagreb',
-    urls: ['https://audio.social3.hr/listen/enter_mp3_256/stream', 'https://live.enterzagreb.hr/enter']
-  },
-  dalmacija: {
-    name: 'Radio Dalmacija',
     urls: [
-      'https://stream.radiodalmacija.hr/hls/dalmacija.m3u8',
-      'https://live.radiodalmacija.hr/hls/dalmacija.m3u8',
-      'https://shoutcast.pondi.hr:8000/stream',
-      'https://shoutcast.pondi.hr:8000/;'
-    ]
-  },
-  banovina: {
-    name: 'Radio Banovina',
-    urls: [
-      'https://stream1.radio-banovina.hr:8004/;',
-      'https://stream1.radio-banovina.hr:8004/stream',
-      'https://stream.radio-banovina.hr:8004/;',
-      'https://stream1.radio-banovina.hr:8006/;'
+      'https://audio.social3.hr/listen/enter_mp3_256/stream',
+      'https://live.enterzagreb.hr/enter'
     ]
   },
   hrt1: {
     name: 'HRT Radio 1',
-    urls: ['https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1.mp3']
+    urls: [
+      'https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1.mp3',
+      'https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1AAC.aac'
+    ]
   }
 };
 
@@ -93,28 +106,40 @@ let radioStreamIdx = 0;
 let radioSessionId = 0;
 let hlsInstance = null;
 
-function getRadioAudio() {
-  return document.getElementById('radioAudio');
+function getSavedRadioVol() {
+  const saved = localStorage.getItem('chatRadioVol');
+  const num = saved !== null ? Number(saved) : 65;
+  return Number.isFinite(num) ? Math.max(0, Math.min(100, num)) : 65;
 }
 
-function destroyHlsInstance() {
+function getRadioAudio() {
+  let aud = document.getElementById('radioAudio');
+  if (!aud) {
+    aud = document.createElement('audio');
+    aud.id = 'radioAudio';
+    aud.preload = 'none';
+    aud.setAttribute('playsinline', '');
+    aud.style.display = 'none';
+    document.body.appendChild(aud);
+  }
+  return aud;
+}
+
+function destroyHls() {
   if (hlsInstance) {
     try { hlsInstance.destroy(); } catch (_) {}
     hlsInstance = null;
   }
 }
 
-function updateRadioBtnUI(isPlaying) {
-  const btn = document.getElementById('btnRadioPlay');
-  if (!btn) return;
-  if (isPlaying) {
-    btn.textContent = '⏹ Stop';
-    btn.classList.add('danger');
-  } else {
-    btn.textContent = '▶️ Slušaj';
-    btn.classList.remove('danger');
-  }
+function initRadioControls() {
+  const vol = getSavedRadioVol();
+  const slider = document.getElementById('radioVol');
+  if (slider) slider.value = String(vol);
+  const aud = getRadioAudio();
+  aud.volume = vol / 100;
 }
+initRadioControls();
 
 function toggleRadioBar() {
   const bar = document.getElementById('radioBar');
@@ -128,37 +153,31 @@ function setRadioStatusText(txt) {
   if (el) el.textContent = txt;
 }
 
-function applySavedRadioVolume() {
-  const aud = getRadioAudio();
-  const volSlider = document.getElementById('radioVol');
-  const saved = localStorage.getItem('chatRadioVol');
-  const val = saved !== null ? Number(saved) : (volSlider ? Number(volSlider.value) : 65);
-  if (volSlider) volSlider.value = val;
-  if (aud) aud.volume = Math.max(0, Math.min(1, val / 100));
-}
-
-function setRadioVolume(val) {
-  const num = Math.max(0, Math.min(100, Number(val)));
-  localStorage.setItem('chatRadioVol', String(num));
-  const aud = getRadioAudio();
-  if (aud) {
-    aud.muted = (num === 0);
-    aud.volume = num / 100;
+function updateRadioBtnUI(playing) {
+  const btn = document.getElementById('btnRadioPlay');
+  if (!btn) return;
+  if (playing) {
+    btn.textContent = '⏹ Stop';
+    btn.classList.add('danger');
+  } else {
+    btn.textContent = '▶️ Slušaj';
+    btn.classList.remove('danger');
   }
 }
 
 function stopRadioClean() {
   radioSessionId++;
   radioPlaying = false;
-  destroyHlsInstance();
+  destroyHls();
   const aud = getRadioAudio();
-  if (aud) {
-    aud.onplaying = null;
-    aud.onerror = null;
+  aud.onplaying = null;
+  aud.onerror = null;
+  aud.onwaiting = null;
+  try {
     aud.pause();
     aud.removeAttribute('src');
     aud.load();
-  }
+  } catch (_) {}
   updateRadioBtnUI(false);
   setRadioStatusText('Zaustavljeno');
 }
@@ -169,9 +188,6 @@ function playSelectedStation(resetFallback = true) {
   const st = RADIO_STATIONS[key] || RADIO_STATIONS.otvoreni;
   if (resetFallback) radioStreamIdx = 0;
 
-  const aud = getRadioAudio();
-  if (!aud) return;
-
   const url = st.urls[radioStreamIdx];
   if (!url) {
     stopRadioClean();
@@ -179,59 +195,69 @@ function playSelectedStation(resetFallback = true) {
     return;
   }
 
-  const mySession = ++radioSessionId;
+  const currentSession = ++radioSessionId;
   radioPlaying = true;
   updateRadioBtnUI(true);
-  applySavedRadioVolume();
   setRadioStatusText('Spajanje: ' + st.name + '...');
 
-  destroyHlsInstance();
+  destroyHls();
+  const aud = getRadioAudio();
   aud.onplaying = null;
   aud.onerror = null;
-  aud.pause();
-  aud.removeAttribute('src');
-  aud.load();
+  aud.onwaiting = null;
 
-  const tryNextStream = () => {
-    if (mySession !== radioSessionId || !radioPlaying) return;
+  try {
+    aud.pause();
+    aud.removeAttribute('src');
+  } catch (_) {}
+
+  aud.volume = getSavedRadioVol() / 100;
+
+  const tryNextFallback = () => {
+    if (currentSession !== radioSessionId || !radioPlaying) return;
     radioStreamIdx++;
     if (radioStreamIdx < st.urls.length) {
       playSelectedStation(false);
     } else {
       stopRadioClean();
-      setRadioStatusText('Stream nedostupan');
+      setRadioStatusText('Stream trenutno nedostupan');
     }
   };
 
   aud.onplaying = () => {
-    if (mySession !== radioSessionId) return;
+    if (currentSession !== radioSessionId) return;
+    radioPlaying = true;
+    updateRadioBtnUI(true);
     setRadioStatusText('🎵 Svira: ' + st.name);
   };
 
-  aud.onerror = () => {
-    tryNextStream();
+  aud.onwaiting = () => {
+    if (currentSession !== radioSessionId || !radioPlaying) return;
+    setRadioStatusText('Učitavanje: ' + st.name + '...');
   };
+
+  aud.onerror = tryNextFallback;
 
   if (url.includes('.m3u8') && typeof Hls !== 'undefined' && Hls.isSupported()) {
     hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true });
     hlsInstance.loadSource(url);
     hlsInstance.attachMedia(aud);
     hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
-      if (mySession !== radioSessionId) return;
-      aud.play().catch(() => tryNextStream());
+      if (currentSession !== radioSessionId) return;
+      aud.play().catch(tryNextFallback);
     });
     hlsInstance.on(Hls.Events.ERROR, (_, data) => {
-      if (data && data.fatal) {
-        tryNextStream();
-      }
+      if (data && data.fatal) tryNextFallback();
     });
   } else {
     aud.src = url;
-    const playPromise = aud.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        if (mySession !== radioSessionId) return;
-        tryNextStream();
+    aud.load();
+    const p = aud.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(err => {
+        if (currentSession !== radioSessionId) return;
+        if (err && err.name === 'AbortError') return;
+        tryNextFallback();
       });
     }
   }
@@ -249,7 +275,13 @@ function changeRadioStation() {
   playSelectedStation(true);
 }
 
-applySavedRadioVolume();
+function setRadioVolume(val) {
+  const num = Math.max(0, Math.min(100, Number(val)));
+  localStorage.setItem('chatRadioVol', String(num));
+  const aud = getRadioAudio();
+  aud.muted = (num === 0);
+  aud.volume = num / 100;
+}
 
 if (localStorage.getItem('chatTheme') === 'light') {
   document.body.classList.add('light');
@@ -1268,4 +1300,4 @@ socket.on('adminData', data => {
 });
 
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }
+function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
