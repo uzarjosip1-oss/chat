@@ -7,7 +7,7 @@
   <title>Balkanci Chat</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/style.css?v=8.0" />
+  <link rel="stylesheet" href="/style.css?v=8.1" />
 </head>
 <body>
 
@@ -71,8 +71,8 @@
     </div>
 
     <div class="bottom-dock">
-      <div id="replyBar" style="display:none;"></div>
       <div id="typingBar"></div>
+      <div id="replyBar"></div>
 
       <div class="emoji-wrap" id="emojiWrap">
         <div id="emojiPopup">
@@ -168,7 +168,8 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js" crossorigin="anonymous"></script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=8.0"></script>
+  <script src="/app.js?v=8.1"></script>
 </body>
 </html>

@@ -14,12 +14,28 @@ let soundEnabled = true;
 let typingTimeout = null;
 let currentReply = null;
 let currentPinnedNotice = '';
-let initialHistoryLoaded = false;
 
 const loadedPvtHistory = new Set();
 const pvtUnread = new Set();
 const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
 sessionStorage.setItem('chatToken', sessionToken);
+
+const isWindowsPC = /Windows/i.test(navigator.userAgent || '');
+
+function renderFlagsIfNeeded(el) {
+  if (!isWindowsPC || !el || typeof window.twemoji === 'undefined') return;
+  try {
+    window.twemoji.parse(el, {
+      folder: 'svg',
+      ext: '.svg',
+      callback: (icon, options) => {
+        // Pretvara samo regionalne indikatore (zastave država: 1f1e6-1f1ff)
+        if (!/^1f1[ef][0-9a-f]-1f1[ef][0-9a-f]$/i.test(icon)) return false;
+        return ''.concat(options.base, options.size, '/', icon, options.ext);
+      }
+    });
+  } catch (_) {}
+}
 
 if (localStorage.getItem('chatTheme') === 'light') {
   document.body.classList.add('light');
@@ -81,11 +97,13 @@ function initEmojis() {
 
   listToShow.forEach(e => {
     const b = document.createElement('button');
+    b.type = 'button';
     b.className = 'em-btn'; b.textContent = e;
     b.onclick = () => addEmoji(e);
     qBox.appendChild(b);
   });
   const more = document.createElement('button');
+  more.type = 'button';
   more.className = 'em-more'; more.textContent = '😊 Više (300+)';
   more.onclick = e => { e.stopPropagation(); document.getElementById('emojiPopup')?.classList.toggle('open'); };
   qBox.appendChild(more);
@@ -97,6 +115,7 @@ function initEmojis() {
     grid.className = 'em-cat-grid';
     cat.list.forEach(e => {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'em-btn'; b.textContent = e;
       b.onclick = () => addEmoji(e);
       grid.appendChild(b);
@@ -104,6 +123,9 @@ function initEmojis() {
     sec.appendChild(grid);
     pBody.appendChild(sec);
   });
+
+  renderFlagsIfNeeded(qBox);
+  renderFlagsIfNeeded(pBody);
 }
 initEmojis();
 
@@ -197,6 +219,7 @@ function applyPinnedNotice(raw) {
   if (!bar || !txt) return;
   if (currentPinnedNotice && activeRoom === 'main') {
     txt.textContent = currentPinnedNotice;
+    renderFlagsIfNeeded(txt);
     bar.style.display = 'flex';
   } else {
     txt.textContent = currentPinnedNotice;
@@ -256,7 +279,6 @@ function renderMainHistory(history) {
   box.innerHTML = '';
   history.forEach(m => renderPubMessage(m, true));
   box.scrollTop = box.scrollHeight;
-  initialHistoryLoaded = true;
 }
 
 function enterChat() {
@@ -313,8 +335,8 @@ socket.on('connect', () => {
         me = res.user;
         updateRoleUI();
         applyPinnedNotice(res.pinnedNotice);
-        // NE brišemo postojeće poruke u sobi kako YouTube video ne bi stao!
-        if (!initialHistoryLoaded) {
+        const box = document.getElementById('room-main');
+        if (box && box.children.length === 0) {
           renderMainHistory(res.history || res.mainHistory);
         }
       }
@@ -339,10 +361,18 @@ socket.on('roleUpdated', data => {
   renderUsers();
 });
 
-// Povratak na tab NE ponovno iscrtava glavnu sobu (YouTube nastavlja svirati bez prekida)
+// Povratak na tab NE briše poruke i NE zaustavlja YouTube video
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && me && !socket.connected) {
-    socket.connect();
+  if (document.visibilityState === 'visible' && me) {
+    if (!socket.connected) {
+      socket.connect();
+    } else {
+      socket.emit('resume', { token: sessionToken, name: me.name }, res => {
+        if (res?.ok) {
+          applyPinnedNotice(res.pinnedNotice);
+        }
+      });
+    }
   }
 });
 
@@ -489,6 +519,7 @@ function setReply(author, quoteData) {
       ? `<img class="reply-bar-thumb" src="${currentReply.image}" alt="" />`
       : '';
     bar.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;">${thumbHtml}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">↩️ Odgovor za <b>${escHtml(currentReply.author)}</b>: "${escHtml(currentReply.text)}"</span></span><button type="button" onclick="cancelReply()" title="Odustani">✕</button>`;
+    renderFlagsIfNeeded(bar);
     bar.style.display = 'flex';
   }
   document.getElementById('msgInput')?.focus();
@@ -618,6 +649,7 @@ function renderPubMessage(data, silent = false) {
 
   div.appendChild(meta);
   div.appendChild(body);
+  renderFlagsIfNeeded(div);
   box.appendChild(div);
 
   if (!silent) {
@@ -669,6 +701,7 @@ function renderPvtMessage(data, silent = false) {
 
   div.appendChild(meta);
   div.appendChild(body);
+  renderFlagsIfNeeded(div);
   box.appendChild(div);
 
   if (!silent) {
@@ -940,6 +973,7 @@ function renderUsers() {
       const stateLabel = stState === 'busy' ? '🔴 Zauzeto' : (stState === 'away' ? '🟡 Odsutan' : '🟢');
       stDiv.textContent = stText ? `${stateLabel} • ${stText}` : stateLabel;
       stDiv.onclick = row.onclick;
+      renderFlagsIfNeeded(stDiv);
       item.appendChild(stDiv);
     }
 
@@ -1034,4 +1068,4 @@ socket.on('adminData', data => {
 });
 
 function escHtml(s) { return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
-function escAttr(s) { return String(s || '').replace(/'/g, "\\'"); }
+function escAttr(s) { return String(s || '').replace(/'/g, "\'"); }
