@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
   <title>Balkanci Chat</title>
-  <link rel="stylesheet" href="/style.css?v=8.3" />
+  <link rel="stylesheet" href="/style.css?v=8.4" />
+  <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
 
@@ -12,46 +13,50 @@
   <div id="loginScreen">
     <div class="login-card">
       <h2>💬 Balkanci Chat</h2>
-      <div id="connStatus">Spajanje sa serverom...</div>
+      <div id="connStatus">● Povezivanje sa serverom...</div>
+
       <div class="modes">
-        <button data-mode="guest" class="active" onclick="setMode('guest', this)">Gost</button>
+        <button class="active" data-mode="guest" onclick="setMode('guest', this)">Gost</button>
         <button data-mode="login" onclick="setMode('login', this)">Prijava</button>
         <button data-mode="register" onclick="setMode('register', this)">Registracija</button>
         <button data-mode="admin" onclick="setMode('admin', this)">Admin</button>
       </div>
-      <input type="text" id="inpName" placeholder="Unesite nadimak..." maxlength="18" autocomplete="off" />
-      <input type="password" id="inpPass" placeholder="Lozinka..." style="display:none;" />
-      <div class="color-label">Odaberite boju nadimka:</div>
-      <div class="color-grid" id="loginColorGrid"></div>
+
+      <input id="inpName" type="text" maxlength="20" placeholder="Nadimak..." autocomplete="off" />
+      <input id="inpPass" type="password" placeholder="Lozinka..." style="display:none;" />
+
+      <div class="color-label">Odaberi boju nadimka:</div>
+      <div id="loginColorGrid" class="color-grid"></div>
+
       <button class="btn-enter" onclick="enterChat()">Uđi u chat</button>
       <div id="loginErr"></div>
     </div>
   </div>
 
-  <!-- GLAVNI CHAT -->
+  <!-- GLAVNI EKRAN -->
   <div id="chatScreen">
     <header>
       <div class="hdr-controls">
+        <button class="hdr-btn" id="btnTheme" onclick="toggleTheme()" title="Tamna / Svijetla tema">☀️</button>
+        <button class="hdr-btn" id="btnSound" onclick="toggleSound()" title="Zvuk obavijesti">🔔</button>
         <button class="hdr-btn" onclick="openStatusModal()" title="Postavi status">🟢 Status</button>
         <button class="hdr-btn" onclick="openColorModal()" title="Promijeni boju">🎨 Boja</button>
-        <button class="hdr-btn" id="btnRadio" onclick="toggleRadioBar()" title="Radio uživo">📻 Radio</button>
-        <button class="hdr-btn" id="btnSound" onclick="toggleSound()" title="Zvuk obavijesti">🔔</button>
-        <button class="hdr-btn" id="btnTheme" onclick="toggleTheme()" title="Tamni / Svijetli način">☀️</button>
-        <button class="hdr-btn" id="btnPinNotice" style="display:none;" onclick="openPinModal()" title="Prikvači obavijest na vrh">📌 Prikvači</button>
-        <button class="hdr-btn warn" id="btnClearMain" style="display:none;" onclick="clearMainRoom()" title="Očisti glavnu sobu">🧹 Očisti</button>
+        <button class="hdr-btn" id="btnRadioToggle" onclick="toggleRadioBar()" title="Ugrađeni Radio">📻 Radio</button>
+        <button class="hdr-btn" id="btnPinNotice" style="display:none;" onclick="openPinModal()" title="Prikvači obavijest">📌 Prikvači</button>
+        <button class="hdr-btn warn" id="btnClearMain" style="display:none;" onclick="clearMainRoom()">🧹 Očisti</button>
         <button class="hdr-btn warn" id="btnAdminPanel" style="display:none;" onclick="openAdminModal()">👑 Admin</button>
         <button class="hdr-btn danger" onclick="logout()">Odjava</button>
       </div>
       <div id="tabs">
-        <button class="tab active" id="tabMain" onclick="openRoom('main')">Glavna soba</button>
+        <button id="tabMain" class="tab active" onclick="openRoom('main')">Glavna soba</button>
       </div>
     </header>
 
-    <!-- RADIO PLAYER TRAKA -->
-    <div id="radioBar">
-      <div class="radio-left">
-        <span class="radio-badge">📻 LIVE</span>
-        <select id="selRadioStation" onchange="changeRadioStation()">
+    <!-- RADIO PLAYER (TOP POSTAJE) -->
+    <div id="radioBar" style="display:none; background:var(--panel); border-bottom:1px solid var(--border); padding:6px 10px; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; flex-shrink:0;">
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span style="font-size:12px; font-weight:bold; color:var(--accent);">📻 Radio:</span>
+        <select id="selRadioStation" onchange="changeRadioStation()" style="background:var(--card); color:var(--text); border:1px solid var(--border); border-radius:6px; padding:4px 8px; font-size:12px;">
           <option value="otvoreni">Otvoreni Radio</option>
           <option value="bravo">Bravo! (ex Narodni)</option>
           <option value="antena">Antena Zagreb</option>
@@ -59,14 +64,14 @@
           <option value="dalmacija">Radio Dalmacija</option>
           <option value="banovina">Radio Banovina</option>
         </select>
-        <button id="btnRadioPlay" class="radio-play-btn" onclick="toggleRadioPlay()">▶️ Slušaj</button>
+        <button type="button" id="btnRadioPlay" class="hdr-btn" onclick="toggleRadioPlay()">▶️ Slušaj</button>
+        <span id="radioStatus" style="font-size:11px; color:var(--muted);">Spremno</span>
       </div>
-      <div class="radio-right">
-        <span id="radioStatusText" class="radio-status">Odaberi postaju</span>
-        <input type="range" id="radioVolume" min="0" max="1" step="0.05" value="0.7" oninput="setRadioVolume(this.value)" title="Glasnoća radija" />
-        <button class="radio-close-btn" onclick="closeRadioBar()" title="Zaustavi i zatvori radio">✕</button>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span style="font-size:12px;">🔊</span>
+        <input id="radioVol" type="range" min="0" max="100" value="65" oninput="setRadioVolume(this.value)" onchange="setRadioVolume(this.value)" style="width:85px; cursor:pointer;" />
+        <button type="button" class="hdr-btn" onclick="toggleRadioBar()" title="Sakrij radio traku">✕</button>
       </div>
-      <audio id="radioAudioEl" preload="none"></audio>
     </div>
 
     <!-- MINI PLAYER ZA YOUTUBE -->
@@ -78,17 +83,17 @@
     <div class="main-area">
       <div class="rooms-wrap" id="roomsWrap">
         <!-- PRIKVAČENA OBAVIJEST (TOČNO ŠIRINE MAIN PROZORA) -->
-        <div id="pinnedNoticeBar">
+        <div id="pinnedNoticeBar" style="display:none;">
           <span>📌 <span id="pinnedNoticeText"></span></span>
-          <button id="btnUnpinBar" style="display:none;" onclick="clearPinnedNotice()" title="Ukloni obavijest">✕</button>
+          <button type="button" id="btnUnpinBar" style="display:none;" onclick="clearPinnedNotice()">✕</button>
         </div>
-        <div class="room-box active" id="room-main"></div>
+        <div id="room-main" class="room-box active"></div>
       </div>
 
       <aside id="userSidebar">
         <div class="sidebar-hdr">
           <span id="userCount">Online (0)</span>
-          <button onclick="toggleSidebarWidth()" style="background:none;border:none;color:var(--text);cursor:pointer;font-size:14px;" title="Suženje/širenje popisa">⇄</button>
+          <button class="hdr-btn" style="padding:2px 6px;font-size:11px;" onclick="toggleSidebarWidth()" title="Suži/proširi listu">↔</button>
         </div>
         <div id="userList"></div>
       </aside>
@@ -96,95 +101,100 @@
 
     <!-- DONJI DOK PREKO CIJELE ŠIRINE ZASLONA -->
     <div class="bottom-dock">
-      <div id="replyBar"></div>
+      <div id="replyBar" style="display:none;"></div>
       <div id="typingBar"></div>
 
+      <!-- SMAJLIJI -->
       <div class="emoji-wrap" id="emojiWrap">
         <div id="emojiPopup">
           <div class="em-pop-hdr">
             <span>Odaberi smajli</span>
-            <button onclick="closeEmojiPopup()" style="background:none;border:none;color:var(--text);font-size:16px;cursor:pointer;">✕</button>
+            <button class="hdr-btn" style="padding:2px 8px;" onclick="closeEmojiPopup()">✕ Zatvori</button>
           </div>
           <div class="em-pop-body" id="emojiPopBody"></div>
         </div>
         <div class="quick-emojis" id="quickEmojis"></div>
       </div>
 
+      <!-- UNOS PORUKE + SLIKA + GLASOVNA PORUKA -->
       <div class="input-bar">
         <input type="file" id="imgFileInput" accept="image/*" style="display:none;" onchange="handleImageSelect(event)" />
         <button class="img-btn" onclick="document.getElementById('imgFileInput').click()" title="Pošalji sliku iz galerije">📷</button>
         <button class="img-btn" id="voiceBtn" onclick="toggleVoiceRecord()" title="Snimi glasovnu poruku">🎤</button>
-        <input type="text" id="msgInput" placeholder="Napišite poruku..." maxlength="600" autocomplete="off" />
+        <input id="msgInput" type="text" maxlength="500" placeholder="Napiši poruku ili zalijepi YouTube link..." autocomplete="off" />
         <button id="sendBtn" onclick="sendMsg()">Pošalji</button>
       </div>
     </div>
   </div>
 
-  <!-- LIGHTBOX ZA SLIKE -->
+  <!-- STALNI AUDIO ELEMENT ZA RADIO (NEOVISAN O CHATU) -->
+  <audio id="radioAudio" preload="none" playsinline style="display:none;"></audio>
+
+  <!-- LIGHTBOX ZA UVEĆANJE SLIKE -->
   <div id="lightbox" onclick="this.style.display='none'">
-    <img id="lightboxImg" src="" alt="Slika" />
+    <img id="lightboxImg" src="" alt="Uvećana slika" />
   </div>
 
   <!-- MODAL ZA PROMJENU BOJE -->
-  <div class="modal-bg" id="colorModal" onclick="if(event.target===this)this.style.display='none'">
+  <div id="colorModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-box">
-      <h3>🎨 Odaberite boju <button onclick="document.getElementById('colorModal').style.display='none'" style="background:none;border:none;color:var(--text);font-size:18px;cursor:pointer;">✕</button></h3>
-      <div class="color-grid" id="liveColorGrid"></div>
+      <h3>🎨 Odaberi novu boju <button class="hdr-btn" onclick="document.getElementById('colorModal').style.display='none'">✕</button></h3>
+      <div id="liveColorGrid" class="color-grid"></div>
     </div>
   </div>
 
-  <!-- MODAL ZA STATUS -->
-  <div class="modal-bg" id="statusModal" onclick="if(event.target===this)this.style.display='none'">
+  <!-- MODAL ZA STATUS KORISNIKA -->
+  <div id="statusModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-box">
-      <h3>🟢 Moj status <button onclick="document.getElementById('statusModal').style.display='none'" style="background:none;border:none;color:var(--text);font-size:18px;cursor:pointer;">✕</button></h3>
+      <h3>🟢 Moj status <button class="hdr-btn" onclick="document.getElementById('statusModal').style.display='none'">✕</button></h3>
       <select id="selStatusState">
         <option value="online">🟢 Dostupan (Online)</option>
         <option value="away">🟡 Odsutan (Away)</option>
-        <option value="busy">🔴 Zauzeto (Busy)</option>
+        <option value="busy">🔴 Zauzeto (Ne smetaj)</option>
       </select>
-      <input type="text" id="inpStatusText" placeholder="Kratka statusna poruka (do 60 znakova)..." maxlength="60" />
+      <input id="inpStatusText" type="text" maxlength="60" placeholder="Kratka status poruka (npr. Slušam glazbu)..." />
       <button class="btn-enter" onclick="saveStatus()">Spremi status</button>
     </div>
   </div>
 
-  <!-- MODAL ZA PRIKVAČENU OBAVIJEST (ADMIN I MODERATOR) -->
-  <div class="modal-bg" id="pinModal" onclick="if(event.target===this)this.style.display='none'">
+  <!-- MODAL ZA PRIKVAČENU OBAVIJEST (ADMIN / MODERATOR) -->
+  <div id="pinModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-box">
-      <h3>📌 Prikvačena obavijest <button onclick="document.getElementById('pinModal').style.display='none'" style="background:none;border:none;color:var(--text);font-size:18px;cursor:pointer;">✕</button></h3>
-      <input type="text" id="inpPinNotice" placeholder="Upišite poruku koja stoji na vrhu sobe..." maxlength="220" />
-      <div style="display:flex;gap:8px;">
-        <button class="btn-enter" style="flex:1;" onclick="savePinnedNotice()">Spremi</button>
-        <button class="hdr-btn danger" style="padding:12px;" onclick="clearPinnedNotice()">Ukloni</button>
+      <h3>📌 Prikvačena obavijest <button class="hdr-btn" onclick="document.getElementById('pinModal').style.display='none'">✕</button></h3>
+      <input id="inpPinNotice" type="text" maxlength="220" placeholder="Upiši obavijest za sve korisnike u glavnoj sobi..." />
+      <div style="display:flex; gap:8px;">
+        <button class="btn-enter" style="flex:1;" onclick="savePinnedNotice()">Spremi i prikaži</button>
+        <button class="hdr-btn danger" onclick="clearPinnedNotice()">Ukloni</button>
       </div>
     </div>
   </div>
 
   <!-- ADMIN PANEL -->
-  <div class="modal-bg" id="adminModal" onclick="if(event.target===this)this.style.display='none'">
+  <div id="adminModal" class="modal-bg" onclick="if(event.target===this)this.style.display='none'">
     <div class="modal-box">
-      <h3>👑 Admin Panel <button onclick="document.getElementById('adminModal').style.display='none'" style="background:none;border:none;color:var(--text);font-size:18px;cursor:pointer;">✕</button></h3>
+      <h3>👑 Admin Panel <button class="hdr-btn" onclick="document.getElementById('adminModal').style.display='none'">✕</button></h3>
       <div class="adm-sec">
-        <h4>🛡️ Moderatori (Imenuj / Ukloni)</h4>
-        <div style="display:flex;gap:6px;margin-bottom:6px;">
-          <select id="selOnlineMod" style="margin-bottom:0;flex:1;">
+        <h4>🛡️ Moderatori (ovlasti: brisanje postova osim Adminovih, Mute, Kick, Prikvači)</h4>
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <select id="selOnlineMod" style="margin-bottom:0; flex:1;" onchange="document.getElementById('inpModName').value=this.value">
             <option value="">-- Odaberi online korisnika --</option>
           </select>
-          <button class="hdr-btn warn" style="padding:8px 12px;" onclick="assignModFromPanel()">+ Imenuj</button>
+          <button type="button" class="hdr-btn warn" onclick="assignModFromPanel()">+ Imenuj</button>
         </div>
-        <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <input type="text" id="inpModName" placeholder="Ili upiši nadimak ručno..." maxlength="18" style="margin-bottom:0;flex:1;" />
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <input id="inpModName" type="text" maxlength="20" placeholder="Ili upiši nadimak..." style="margin-bottom:0; flex:1;" />
+          <button type="button" class="hdr-btn warn" onclick="assignModFromPanel()">+ Imenuj</button>
         </div>
         <div id="admMods"></div>
       </div>
       <div class="adm-sec"><h4>🔇 Utišani (Muted)</h4><div id="admMuted"></div></div>
-      <div class="adm-sec"><h4>🚫 Blokirani (Banned)</h4><div id="admBanned"></div></div>
+      <div class="adm-sec"><h4>🚫 Banirani</h4><div id="admBanned"></div></div>
       <div class="adm-sec"><h4>👢 Izbačeni (Kicked)</h4><div id="admKicked"></div></div>
       <div class="adm-sec"><h4>📋 Registrirani članovi</h4><div id="admReg"></div></div>
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js" crossorigin="anonymous"></script>
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=8.3"></script>
+  <script src="/app.js?v=8.4"></script>
 </body>
 </html>
