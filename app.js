@@ -14,59 +14,74 @@ let soundEnabled = true;
 let typingTimeout = null;
 let currentReply = null;
 let currentPinnedNotice = '';
-let autoLoginInProgress = false;
+let autoLoginAttempted = false;
 
+const AUTH_STORAGE_KEY = 'balkanciAuth';
 const loadedPvtHistory = new Set();
 const pvtUnread = new Set();
 const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
 sessionStorage.setItem('chatToken', sessionToken);
 
-const SAVED_AUTH_KEY = 'balkanciSavedAuth';
+function clearAutoLoggingState() {
+  document.documentElement.classList.remove('auto-logging');
+  const overlay = document.getElementById('autoLoginSplash');
+  if (overlay) overlay.style.display = 'none';
+}
 
-function savePersistentAuth(authObj) {
+function savePersistentAuth(mode, name, pass, color) {
+  if (mode === 'login' || mode === 'register' || mode === 'admin') {
+    const storeMode = mode === 'register' ? 'login' : mode;
+    try {
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
+        mode: storeMode,
+        name: String(name || '').trim(),
+        pass: String(pass || '').trim(),
+        color: color || selectedColor
+      }));
+    } catch (_) {}
+  } else {
+    clearPersistentAuth();
+  }
+}
+
+function clearPersistentAuth() {
   try {
-    localStorage.setItem(SAVED_AUTH_KEY, JSON.stringify(authObj));
+    localStorage.removeItem(AUTH_STORAGE_KEY);
   } catch (_) {}
 }
 
 function getPersistentAuth() {
   try {
-    const raw = localStorage.getItem(SAVED_AUTH_KEY);
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || !data.name || !data.pass || (data.mode !== 'admin' && data.mode !== 'login')) return null;
+    if (!data || !data.name || !data.pass) return null;
+    if (data.mode !== 'login' && data.mode !== 'admin') return null;
     return data;
   } catch (_) {
     return null;
   }
 }
 
-function clearPersistentAuth() {
-  try {
-    localStorage.removeItem(SAVED_AUTH_KEY);
-  } catch (_) {}
-}
-
-// TWEMOJI ZASTAVE ZA DESKTOP (WINDOWS / PC)
+// TWEMOJI ZASTAVE ZA DESKTOP (WINDOWS PC)
 function isDesktopDevice() {
   const ua = navigator.userAgent || '';
-  return !/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  return !isMobileUA;
 }
 
 function renderFlagsIfNeeded(el) {
-  if (!el || typeof twemoji === 'undefined') return;
-  if (isDesktopDevice()) {
-    twemoji.parse(el, {
-      folder: 'svg',
-      ext: '.svg',
-      callback: function (icon, options) {
-        if (/^(?:1f1e[6-9a-f]-1f1e[6-9a-f]|1f3f4)/i.test(icon)) {
-          return ''.concat(options.base, options.size, '/', icon, options.ext);
-        }
-        return false;
+  if (!el || typeof twemoji === 'undefined' || !isDesktopDevice()) return;
+  twemoji.parse(el, {
+    folder: 'svg',
+    ext: '.svg',
+    callback: function (icon, options) {
+      if (/^1f1e[6-9a-f]-1f1e[6-9a-f]$/i.test(icon) || /^1f3f4/i.test(icon)) {
+        return ''.concat(options.base, options.size, '/', icon, options.ext);
       }
-    });
-  }
+      return false;
+    }
+  });
 }
 
 window.addEventListener('load', () => {
@@ -75,7 +90,7 @@ window.addEventListener('load', () => {
   renderFlagsIfNeeded(document.getElementById('room-main'));
 });
 
-// RADIO PLAYER (7 PROVJERNIH TOP POSTAJA)
+// RADIO PLAYER (7 PROVJERENIH TOP POSTAJA)
 const RADIO_STATIONS = {
   otvoreni: {
     name: 'Otvoreni Radio',
@@ -108,31 +123,11 @@ const RADIO_STATIONS = {
 };
 
 let radioPlaying = false;
+let radioStreamIdx = 0;
 let radioSessionId = 0;
 
 function getRadioAudio() {
   return document.getElementById('radioAudio');
-}
-
-function initRadioVolume() {
-  const savedVol = localStorage.getItem('chatRadioVol');
-  const volVal = savedVol !== null ? Number(savedVol) : 65;
-  const slider = document.getElementById('radioVol');
-  if (slider) slider.value = String(volVal);
-  const aud = getRadioAudio();
-  if (aud) aud.volume = Math.max(0, Math.min(1, volVal / 100));
-}
-
-function toggleRadioBar() {
-  const bar = document.getElementById('radioBar');
-  if (!bar) return;
-  const isOpen = bar.style.display === 'flex';
-  bar.style.display = isOpen ? 'none' : 'flex';
-}
-
-function setRadioStatusText(txt) {
-  const el = document.getElementById('radioStatus');
-  if (el) el.textContent = txt;
 }
 
 function updateRadioBtnUI(playing) {
@@ -147,52 +142,75 @@ function updateRadioBtnUI(playing) {
   }
 }
 
-function stopRadioStream(statusMsg = 'Zaustavljeno') {
+function setRadioStatusText(txt) {
+  const el = document.getElementById('radioStatus');
+  if (el) el.textContent = txt;
+}
+
+function toggleRadioBar() {
+  const bar = document.getElementById('radioBar');
+  if (!bar) return;
+  const isOpen = bar.style.display === 'flex';
+  bar.style.display = isOpen ? 'none' : 'flex';
+}
+
+function stopRadioClean(silent = false) {
   radioSessionId++;
   radioPlaying = false;
   const aud = getRadioAudio();
   if (aud) {
-    aud.onerror = null;
     aud.onplaying = null;
+    aud.onerror = null;
     aud.pause();
     aud.removeAttribute('src');
     aud.load();
   }
   updateRadioBtnUI(false);
-  setRadioStatusText(statusMsg);
+  if (!silent) setRadioStatusText('Zaustavljeno');
 }
 
-function startRadioStation(stationKey, urlIndex = 0, sessionOverride = null) {
-  const st = RADIO_STATIONS[stationKey] || RADIO_STATIONS.otvoreni;
+function playSelectedStation(resetFallback = true) {
+  const sel = document.getElementById('selRadioStation');
+  const key = sel ? sel.value : 'otvoreni';
+  const st = RADIO_STATIONS[key] || RADIO_STATIONS.otvoreni;
+  if (resetFallback) radioStreamIdx = 0;
+
   const aud = getRadioAudio();
   if (!aud) return;
 
-  const sid = sessionOverride !== null ? sessionOverride : ++radioSessionId;
-  const url = st.urls[urlIndex];
-
+  const url = st.urls[radioStreamIdx];
   if (!url) {
-    if (sid !== radioSessionId) return;
-    radioPlaying = false;
-    updateRadioBtnUI(false);
+    stopRadioClean(true);
     setRadioStatusText('Stream trenutno nedostupan');
     return;
   }
 
+  const currentSession = ++radioSessionId;
   radioPlaying = true;
   updateRadioBtnUI(true);
   setRadioStatusText('Spajanje: ' + st.name + '...');
 
-  const slider = document.getElementById('radioVol');
-  if (slider) aud.volume = Math.max(0, Math.min(1, Number(slider.value) / 100));
-
-  aud.onerror = () => {
-    if (sid !== radioSessionId || !radioPlaying) return;
-    startRadioStation(stationKey, urlIndex + 1, sid);
-  };
+  const savedVol = localStorage.getItem('radioVol');
+  const volSlider = document.getElementById('radioVol');
+  const volVal = savedVol !== null ? Number(savedVol) : (volSlider ? Number(volSlider.value) : 65);
+  aud.volume = Math.max(0, Math.min(1, volVal / 100));
 
   aud.onplaying = () => {
-    if (sid !== radioSessionId || !radioPlaying) return;
+    if (currentSession !== radioSessionId) return;
+    radioPlaying = true;
+    updateRadioBtnUI(true);
     setRadioStatusText('🎵 Svira: ' + st.name);
+  };
+
+  aud.onerror = () => {
+    if (currentSession !== radioSessionId || !radioPlaying) return;
+    radioStreamIdx++;
+    if (radioStreamIdx < st.urls.length) {
+      playSelectedStation(false);
+    } else {
+      stopRadioClean(true);
+      setRadioStatusText('Stream nedostupan');
+    }
   };
 
   aud.pause();
@@ -201,12 +219,12 @@ function startRadioStation(stationKey, urlIndex = 0, sessionOverride = null) {
   const playPromise = aud.play();
   if (playPromise && typeof playPromise.catch === 'function') {
     playPromise.catch(() => {
-      if (sid !== radioSessionId || !radioPlaying) return;
-      if (urlIndex + 1 < st.urls.length) {
-        startRadioStation(stationKey, urlIndex + 1, sid);
+      if (currentSession !== radioSessionId) return;
+      radioStreamIdx++;
+      if (radioStreamIdx < st.urls.length) {
+        playSelectedStation(false);
       } else {
-        radioPlaying = false;
-        updateRadioBtnUI(false);
+        stopRadioClean(true);
         setRadioStatusText('Klikni ▶️ Slušaj');
       }
     });
@@ -215,30 +233,30 @@ function startRadioStation(stationKey, urlIndex = 0, sessionOverride = null) {
 
 function toggleRadioPlay() {
   if (radioPlaying) {
-    stopRadioStream('Zaustavljeno');
+    stopRadioClean(false);
   } else {
-    const sel = document.getElementById('selRadioStation');
-    startRadioStation(sel ? sel.value : 'otvoreni', 0);
+    playSelectedStation(true);
   }
 }
 
 function changeRadioStation() {
-  const sel = document.getElementById('selRadioStation');
-  const key = sel ? sel.value : 'otvoreni';
-  startRadioStation(key, 0);
+  playSelectedStation(true);
 }
 
 function setRadioVolume(val) {
   const num = Math.max(0, Math.min(100, Number(val)));
-  localStorage.setItem('chatRadioVol', String(num));
+  try { localStorage.setItem('radioVol', String(num)); } catch (_) {}
   const aud = getRadioAudio();
-  if (aud) {
-    aud.muted = false;
-    aud.volume = num / 100;
-  }
+  if (aud) aud.volume = num / 100;
 }
 
-initRadioVolume();
+(function initSavedRadioVol() {
+  const savedVol = localStorage.getItem('radioVol');
+  if (savedVol !== null) {
+    const sl = document.getElementById('radioVol');
+    if (sl) sl.value = savedVol;
+  }
+})();
 
 if (localStorage.getItem('chatTheme') === 'light') {
   document.body.classList.add('light');
@@ -275,13 +293,9 @@ renderColorGrid('loginColorGrid', () => {});
 function openColorModal() {
   renderColorGrid('liveColorGrid', c => {
     socket.emit('changeColor', c);
-    if (me) {
-      me.color = c;
-      const savedAuth = getPersistentAuth();
-      if (savedAuth) {
-        savedAuth.color = c;
-        savePersistentAuth(savedAuth);
-      }
+    const savedAuth = getPersistentAuth();
+    if (savedAuth) {
+      savePersistentAuth(savedAuth.mode, savedAuth.name, savedAuth.pass, c);
     }
     const cm = document.getElementById('colorModal');
     if (cm) cm.style.display = 'none';
@@ -486,23 +500,13 @@ function renderMainHistory(history) {
   box.scrollTop = box.scrollHeight;
 }
 
-function completeJoinSuccess(res, usedMode, usedPass, usedColor) {
+function completeJoinSuccess(res, modeUsed, nameUsed, passUsed, colorUsed) {
   me = res.user;
-  selectedColor = me.color || usedColor || selectedColor;
+  selectedColor = me.color || colorUsed || selectedColor;
   sessionStorage.setItem('chatUser', JSON.stringify(me));
+  savePersistentAuth(modeUsed, nameUsed, passUsed, selectedColor);
 
-  // Zapamti prijavu trajno samo za Admina i registrirane korisnike (gosti uvijek idu na novi login)
-  if ((usedMode === 'admin' || usedMode === 'login' || usedMode === 'register') && usedPass) {
-    savePersistentAuth({
-      mode: usedMode === 'register' ? 'login' : usedMode,
-      name: me.name,
-      pass: usedPass,
-      color: selectedColor
-    });
-  } else {
-    clearPersistentAuth();
-  }
-
+  clearAutoLoggingState();
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('chatScreen').style.display = 'flex';
   updateRoleUI();
@@ -517,27 +521,25 @@ function enterChat() {
   const err = document.getElementById('loginErr');
   err.textContent = '';
 
-  const currentMode = loginMode;
-  const currentColor = selectedColor;
-
-  socket.emit('join', { mode: currentMode, name, pass, color: currentColor, token: sessionToken }, res => {
+  socket.emit('join', { mode: loginMode, name, pass, color: selectedColor, token: sessionToken }, res => {
     if (!res?.ok) {
+      clearAutoLoggingState();
       err.textContent = res?.err || 'Greška pri prijavi.';
       return;
     }
-    completeJoinSuccess(res, currentMode, pass, currentColor);
+    completeJoinSuccess(res, loginMode, name, pass, selectedColor);
   });
 }
 
 function tryAutoLogin() {
-  if (me || autoLoginInProgress) return;
+  if (me || autoLoginAttempted) return;
   const savedAuth = getPersistentAuth();
-  if (!savedAuth) return;
+  if (!savedAuth) {
+    clearAutoLoggingState();
+    return;
+  }
 
-  autoLoginInProgress = true;
-  const err = document.getElementById('loginErr');
-  if (err) err.textContent = `Automatska prijava (${savedAuth.name})...`;
-
+  autoLoginAttempted = true;
   socket.emit('join', {
     mode: savedAuth.mode,
     name: savedAuth.name,
@@ -545,13 +547,13 @@ function tryAutoLogin() {
     color: savedAuth.color || selectedColor,
     token: sessionToken
   }, res => {
-    autoLoginInProgress = false;
     if (res?.ok) {
-      if (err) err.textContent = '';
-      completeJoinSuccess(res, savedAuth.mode, savedAuth.pass, savedAuth.color || selectedColor);
+      completeJoinSuccess(res, savedAuth.mode, savedAuth.name, savedAuth.pass, savedAuth.color || selectedColor);
     } else {
       clearPersistentAuth();
-      if (err) err.textContent = '';
+      clearAutoLoggingState();
+      const err = document.getElementById('loginErr');
+      if (err && res?.err) err.textContent = res.err;
     }
   });
 }
@@ -596,7 +598,7 @@ socket.on('connect', () => {
         }
       }
     });
-  } else if (!me) {
+  } else {
     tryAutoLogin();
   }
 });
@@ -633,7 +635,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function logout() {
-  stopRadioStream('Zaustavljeno');
+  stopRadioClean(true);
   clearPersistentAuth();
   sessionStorage.removeItem('chatUser');
   socket.emit('explicitLogout');
@@ -641,6 +643,7 @@ function logout() {
 }
 
 socket.on('forceLogout', msg => {
+  stopRadioClean(true);
   clearPersistentAuth();
   sessionStorage.removeItem('chatUser');
   alert(msg);

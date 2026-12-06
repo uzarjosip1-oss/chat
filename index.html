@@ -4,10 +4,40 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
   <title>Balkanci Chat</title>
-  <link rel="stylesheet" href="/style.css?v=8.8" />
+  <script>
+    try {
+      var rawAuth = localStorage.getItem('balkanciAuth');
+      if (rawAuth) {
+        var parsedAuth = JSON.parse(rawAuth);
+        if (parsedAuth && parsedAuth.name && parsedAuth.pass) {
+          document.documentElement.classList.add('auto-logging');
+        }
+      }
+    } catch (e) {}
+  </script>
+  <style>
+    html.auto-logging #loginScreen { display: none !important; }
+    #autoLoginLoader {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #11111b;
+      color: #cdd6f4;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      z-index: 9999;
+    }
+    html.auto-logging #autoLoginLoader { display: flex; }
+  </style>
+  <link rel="stylesheet" href="/style.css?v=8.9" />
   <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
+
+  <!-- KRATKI PRIKAZ PRI AUTOMATSKOJ PRIJAVI (BEZ BLJESKA LOGIN EKRANA) -->
+  <div id="autoLoginLoader">💬 Povezivanje u chat...</div>
 
   <!-- PRIJAVA -->
   <div id="loginScreen">
@@ -52,7 +82,7 @@
       </div>
     </header>
 
-    <!-- RADIO PLAYER (TOP POSTAJE) -->
+    <!-- RADIO PLAYER (7 PROVJERNIH TOP POSTAJA) -->
     <div id="radioBar" style="display:none; background:var(--panel); border-bottom:1px solid var(--border); padding:6px 10px; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; flex-shrink:0;">
       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
         <span style="font-size:12px; font-weight:bold; color:var(--accent);">📻 Radio:</span>
@@ -196,6 +226,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/app.js?v=8.8"></script>
+  <script src="/app.js?v=8.9"></script>
 </body>
 </html>
