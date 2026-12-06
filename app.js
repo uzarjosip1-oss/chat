@@ -14,28 +14,26 @@ let soundEnabled = true;
 let typingTimeout = null;
 let currentReply = null;
 let currentPinnedNotice = '';
-let autoLoginAttempted = false;
+let autoLoginInProgress = false;
 
-const AUTH_STORAGE_KEY = 'balkanciAuth';
 const loadedPvtHistory = new Set();
 const pvtUnread = new Set();
 const sessionToken = sessionStorage.getItem('chatToken') || (Math.random().toString(36).slice(2) + Date.now());
 sessionStorage.setItem('chatToken', sessionToken);
 
+const PERSIST_AUTH_KEY = 'balkanciAuth';
+
 function clearAutoLoggingState() {
   document.documentElement.classList.remove('auto-logging');
-  const overlay = document.getElementById('autoLoginSplash');
-  if (overlay) overlay.style.display = 'none';
 }
 
 function savePersistentAuth(mode, name, pass, color) {
   if (mode === 'login' || mode === 'register' || mode === 'admin') {
-    const storeMode = mode === 'register' ? 'login' : mode;
     try {
-      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({
-        mode: storeMode,
+      localStorage.setItem(PERSIST_AUTH_KEY, JSON.stringify({
+        mode: mode === 'register' ? 'login' : mode,
         name: String(name || '').trim(),
-        pass: String(pass || '').trim(),
+        pass: String(pass || ''),
         color: color || selectedColor
       }));
     } catch (_) {}
@@ -44,57 +42,50 @@ function savePersistentAuth(mode, name, pass, color) {
   }
 }
 
-function clearPersistentAuth() {
-  try {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-  } catch (_) {}
-}
-
 function getPersistentAuth() {
   try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    const raw = localStorage.getItem(PERSIST_AUTH_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || !data.name || !data.pass) return null;
-    if (data.mode !== 'login' && data.mode !== 'admin') return null;
-    return data;
-  } catch (_) {
-    return null;
+    if (data && data.name && data.pass && (data.mode === 'login' || data.mode === 'admin')) {
+      return data;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function clearPersistentAuth() {
+  try { localStorage.removeItem(PERSIST_AUTH_KEY); } catch (_) {}
+}
+
+// PRETVARANJE ZASTAVA U SLIČICE NA DESKTOPU (KAD SE POŠALJU U PORUCI)
+function renderFlagsIfNeeded(el) {
+  if (!el || typeof twemoji === 'undefined') return;
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+  if (!isMobile) {
+    twemoji.parse(el, {
+      folder: 'svg',
+      ext: '.svg',
+      callback: function (icon, options) {
+        if (/^1f1e[6-9a-f]-1f1e[6-9a-f]$/i.test(icon) || /^1f3f4/i.test(icon)) {
+          return ''.concat(options.base, options.size, '/', icon, options.ext);
+        }
+        return false;
+      }
+    });
   }
 }
 
-// TWEMOJI ZASTAVE ZA DESKTOP (WINDOWS PC)
-function isDesktopDevice() {
-  const ua = navigator.userAgent || '';
-  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
-  return !isMobileUA;
-}
-
-function renderFlagsIfNeeded(el) {
-  if (!el || typeof twemoji === 'undefined' || !isDesktopDevice()) return;
-  twemoji.parse(el, {
-    folder: 'svg',
-    ext: '.svg',
-    callback: function (icon, options) {
-      if (/^1f1e[6-9a-f]-1f1e[6-9a-f]$/i.test(icon) || /^1f3f4/i.test(icon)) {
-        return ''.concat(options.base, options.size, '/', icon, options.ext);
-      }
-      return false;
-    }
-  });
-}
-
 window.addEventListener('load', () => {
-  renderFlagsIfNeeded(document.getElementById('quickEmojis'));
-  renderFlagsIfNeeded(document.getElementById('emojiPopBody'));
-  renderFlagsIfNeeded(document.getElementById('room-main'));
+  const rooms = document.getElementById('roomsWrap');
+  if (rooms) renderFlagsIfNeeded(rooms);
 });
 
-// RADIO PLAYER (7 PROVJERENIH TOP POSTAJA)
+// RADIO PLAYER (7 PROVJERENIH POSTAJA)
 const RADIO_STATIONS = {
   otvoreni: {
     name: 'Otvoreni Radio',
-    urls: ['https://stream.otvoreni.hr/otvoreni']
+    urls: ['https://stream.otvoreni.hr/otvoreni', 'https://c5.hostingcentar.com/streams/otvoreni/']
   },
   bravo: {
     name: 'Bravo! (ex Narodni)',
@@ -114,37 +105,51 @@ const RADIO_STATIONS = {
   },
   enter: {
     name: 'Enter Zagreb',
-    urls: ['https://audio.social3.hr/listen/enter_mp3_256/stream']
+    urls: ['https://audio.social3.hr/listen/enter_mp3_256/stream', 'https://c5.hostingcentar.com/proxy/enter_acc/stream']
   },
   hrt1: {
     name: 'HRT Radio 1',
-    urls: ['https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1.mp3']
+    urls: ['https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1.mp3', 'https://playerservices.streamtheworld.com/api/livestream-redirect/PROGRAM1AAC.aac']
   }
 };
 
 let radioPlaying = false;
 let radioStreamIdx = 0;
 let radioSessionId = 0;
+let savedRadioVol = Number(localStorage.getItem('chatRadioVol') || 65);
+if (isNaN(savedRadioVol) || savedRadioVol < 0 || savedRadioVol > 100) savedRadioVol = 65;
 
 function getRadioAudio() {
-  return document.getElementById('radioAudio');
+  let aud = document.getElementById('radioAudio');
+  if (!aud) {
+    aud = document.createElement('audio');
+    aud.id = 'radioAudio';
+    aud.preload = 'none';
+    aud.setAttribute('playsinline', '');
+    aud.style.display = 'none';
+    document.body.appendChild(aud);
+  }
+  return aud;
 }
 
-function updateRadioBtnUI(playing) {
+function initRadioControls() {
+  const aud = getRadioAudio();
+  aud.volume = savedRadioVol / 100;
+  const volEl = document.getElementById('radioVol');
+  if (volEl) volEl.value = String(savedRadioVol);
+}
+initRadioControls();
+
+function updateRadioBtnUI(isPlaying) {
   const btn = document.getElementById('btnRadioPlay');
   if (!btn) return;
-  if (playing) {
+  if (isPlaying) {
     btn.textContent = '⏹ Stop';
     btn.classList.add('danger');
   } else {
     btn.textContent = '▶️ Slušaj';
     btn.classList.remove('danger');
   }
-}
-
-function setRadioStatusText(txt) {
-  const el = document.getElementById('radioStatus');
-  if (el) el.textContent = txt;
 }
 
 function toggleRadioBar() {
@@ -154,19 +159,22 @@ function toggleRadioBar() {
   bar.style.display = isOpen ? 'none' : 'flex';
 }
 
-function stopRadioClean(silent = false) {
+function setRadioStatusText(txt) {
+  const el = document.getElementById('radioStatus');
+  if (el) el.textContent = txt;
+}
+
+function stopRadioStream(statusMsg = 'Zaustavljeno') {
   radioSessionId++;
   radioPlaying = false;
   const aud = getRadioAudio();
-  if (aud) {
-    aud.onplaying = null;
-    aud.onerror = null;
-    aud.pause();
-    aud.removeAttribute('src');
-    aud.load();
-  }
+  aud.onplaying = null;
+  aud.onerror = null;
+  aud.pause();
+  aud.removeAttribute('src');
+  try { aud.load(); } catch (_) {}
   updateRadioBtnUI(false);
-  if (!silent) setRadioStatusText('Zaustavljeno');
+  setRadioStatusText(statusMsg);
 }
 
 function playSelectedStation(resetFallback = true) {
@@ -175,57 +183,50 @@ function playSelectedStation(resetFallback = true) {
   const st = RADIO_STATIONS[key] || RADIO_STATIONS.otvoreni;
   if (resetFallback) radioStreamIdx = 0;
 
-  const aud = getRadioAudio();
-  if (!aud) return;
-
   const url = st.urls[radioStreamIdx];
   if (!url) {
-    stopRadioClean(true);
-    setRadioStatusText('Stream trenutno nedostupan');
+    stopRadioStream('Stream nedostupan');
     return;
   }
 
-  const currentSession = ++radioSessionId;
+  const sid = ++radioSessionId;
   radioPlaying = true;
   updateRadioBtnUI(true);
   setRadioStatusText('Spajanje: ' + st.name + '...');
 
-  const savedVol = localStorage.getItem('radioVol');
-  const volSlider = document.getElementById('radioVol');
-  const volVal = savedVol !== null ? Number(savedVol) : (volSlider ? Number(volSlider.value) : 65);
-  aud.volume = Math.max(0, Math.min(1, volVal / 100));
+  const aud = getRadioAudio();
+  aud.onplaying = null;
+  aud.onerror = null;
+  aud.pause();
+  aud.volume = savedRadioVol / 100;
 
   aud.onplaying = () => {
-    if (currentSession !== radioSessionId) return;
+    if (sid !== radioSessionId) return;
     radioPlaying = true;
     updateRadioBtnUI(true);
     setRadioStatusText('🎵 Svira: ' + st.name);
   };
 
   aud.onerror = () => {
-    if (currentSession !== radioSessionId || !radioPlaying) return;
+    if (sid !== radioSessionId || !radioPlaying) return;
     radioStreamIdx++;
     if (radioStreamIdx < st.urls.length) {
       playSelectedStation(false);
     } else {
-      stopRadioClean(true);
-      setRadioStatusText('Stream nedostupan');
+      stopRadioStream('Stream nedostupan');
     }
   };
 
-  aud.pause();
   aud.src = url;
-  aud.load();
   const playPromise = aud.play();
   if (playPromise && typeof playPromise.catch === 'function') {
     playPromise.catch(() => {
-      if (currentSession !== radioSessionId) return;
+      if (sid !== radioSessionId || !radioPlaying) return;
       radioStreamIdx++;
       if (radioStreamIdx < st.urls.length) {
         playSelectedStation(false);
       } else {
-        stopRadioClean(true);
-        setRadioStatusText('Klikni ▶️ Slušaj');
+        stopRadioStream('Klikni Slušaj za pokretanje');
       }
     });
   }
@@ -233,7 +234,7 @@ function playSelectedStation(resetFallback = true) {
 
 function toggleRadioPlay() {
   if (radioPlaying) {
-    stopRadioClean(false);
+    stopRadioStream('Zaustavljeno');
   } else {
     playSelectedStation(true);
   }
@@ -245,18 +246,13 @@ function changeRadioStation() {
 
 function setRadioVolume(val) {
   const num = Math.max(0, Math.min(100, Number(val)));
-  try { localStorage.setItem('radioVol', String(num)); } catch (_) {}
+  if (isNaN(num)) return;
+  savedRadioVol = num;
+  localStorage.setItem('chatRadioVol', String(num));
   const aud = getRadioAudio();
-  if (aud) aud.volume = num / 100;
+  aud.muted = false;
+  aud.volume = num / 100;
 }
-
-(function initSavedRadioVol() {
-  const savedVol = localStorage.getItem('radioVol');
-  if (savedVol !== null) {
-    const sl = document.getElementById('radioVol');
-    if (sl) sl.value = savedVol;
-  }
-})();
 
 if (localStorage.getItem('chatTheme') === 'light') {
   document.body.classList.add('light');
@@ -293,10 +289,8 @@ renderColorGrid('loginColorGrid', () => {});
 function openColorModal() {
   renderColorGrid('liveColorGrid', c => {
     socket.emit('changeColor', c);
-    const savedAuth = getPersistentAuth();
-    if (savedAuth) {
-      savePersistentAuth(savedAuth.mode, savedAuth.name, savedAuth.pass, c);
-    }
+    const saved = getPersistentAuth();
+    if (saved) savePersistentAuth(saved.mode, saved.name, saved.pass, c);
     const cm = document.getElementById('colorModal');
     if (cm) cm.style.display = 'none';
   });
@@ -304,13 +298,31 @@ function openColorModal() {
   if (cm) cm.style.display = 'flex';
 }
 
-const QUICK_EMOJIS = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','👎','❤️','🔥','🍻','🎶','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
+// ČISTA BRZA TRAKA SMAJLIA (BEZ ZASTAVA)
+const QUICK_EMOJIS = ['😀','😂','🤣','😍','😘','😎','🥳','😢','😡','👍','👎','❤️','🔥','🍻','🎶','👏','🙏','😜','🤔','😴','🎉','💯','☕'];
+
 const EMOJI_CATS = [
   { name: 'Osnovni i izrazi lica', list: ['😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','😎','🤓','🧐','😕','😟','🙁','☹️','😮','😯','😲','😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀','☠️','💩','🤡','👻','👽','🤖'] },
   { name: 'Geste, ruke i ljudi', list: ['👍','👎','👊','✊','🤛','🤜','🤞','✌️','🤟','🤘','👌','🤏','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤙','💪','🙏','👏','🤝','🫶','🙌','👐','🤲','💃','🕺','🙋','💁','🤷','🤦','🙇','👑','🎩','🕶️','💍','💄'] },
   { name: 'Srca, ljubav i simboli', list: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','💋','💌','💐','🌹','🥀','🌺','🌸','🌼','🌻','🔥','✨','🌟','💫','💥','💯','💢','💤','💦','💨','✅','❌','⚠️','❓','❗'] },
   { name: 'Hrana, piće i zabava', list: ['🍻','🍺','🍷','🥂','🥃','🍸','🍹','🍾','☕','🍵','🥤','🧃','🍕','🍔','🍟','🌭','🥪','🌮','🌯','🥙','🥚','🍳','🥓','🥩','🍗','🍖','🍝','🍜','🍲','🍛','🍣','🍤','🍦','🍧','🍨','🍩','🍪','🎂','🍰','🧁','🍫','🍬','🍭','🍿','🍉','🍓','🍒','🍑','🍍','🍌','🍎','🍏'] },
-  { name: 'Glazba, sport i zastave', list: ['🎵','🎶','🎤','🎧','🎷','🎸','🎹','🎺','🎻','🥁','⚽','🏀','🏈','⚾','🎾','🏐','🏉','🎱','🏓','🏸','🥊','🥋','🎯','🎮','🎲','🎰','🚗','🚕','🚙','🏎️','🏍️','✈️','🚀','🛸','⛵','🏖️','🏔️','☀️','🌙','⭐','🌈','⚡','❄️','🇭🇷','🇧🇦','🇷🇸','🇸🇮','🇲🇪','🇲🇰','🇦🇹','🇩🇪','🇨🇭','🇮🇹','🇺🇸','🇪🇺'] }
+  { name: 'Glazba, sport i priroda', list: ['🎵','🎶','🎤','🎧','🎷','🎸','🎹','🎺','🎻','🥁','⚽','🏀','🏈','⚾','🎾','🏐','🏉','🎱','🏓','🏸','🥊','🥋','🎯','🎮','🎲','🎰','🚗','🚕','🚙','🏎️','🏍️','✈️','🚀','🛸','⛵','🏖️','🏔️','☀️','🌙','⭐','🌈','⚡','❄️'] }
+];
+
+// ZASTAVE NA SAMOM DNU IZBORNIKA KAO POUZDANE SVG SLIČICE
+const FLAG_ITEMS = [
+  { code: 'hr', emoji: '🇭🇷', title: 'Hrvatska' },
+  { code: 'ba', emoji: '🇧🇦', title: 'Bosna i Hercegovina' },
+  { code: 'rs', emoji: '🇷🇸', title: 'Srbija' },
+  { code: 'si', emoji: '🇸🇮', title: 'Slovenija' },
+  { code: 'me', emoji: '🇲🇪', title: 'Crna Gora' },
+  { code: 'mk', emoji: '🇲🇰', title: 'Sjeverna Makedonija' },
+  { code: 'at', emoji: '🇦🇹', title: 'Austrija' },
+  { code: 'de', emoji: '🇩🇪', title: 'Njemačka' },
+  { code: 'ch', emoji: '🇨🇭', title: 'Švicarska' },
+  { code: 'it', emoji: '🇮🇹', title: 'Italija' },
+  { code: 'us', emoji: '🇺🇸', title: 'SAD' },
+  { code: 'eu', emoji: '🇪🇺', title: 'EU' }
 ];
 
 function initEmojis() {
@@ -330,7 +342,6 @@ function initEmojis() {
   more.className = 'em-more'; more.textContent = '😊 Više (300+)';
   more.onclick = e => { e.stopPropagation(); document.getElementById('emojiPopup')?.classList.toggle('open'); };
   qBox.appendChild(more);
-  renderFlagsIfNeeded(qBox);
 
   EMOJI_CATS.forEach(cat => {
     const sec = document.createElement('div');
@@ -346,7 +357,22 @@ function initEmojis() {
     sec.appendChild(grid);
     pBody.appendChild(sec);
   });
-  renderFlagsIfNeeded(pBody);
+
+  // Zastave na samom kraju kao SVG sličice
+  const flagSec = document.createElement('div');
+  flagSec.innerHTML = `<div class="em-cat-title">Zastave država</div>`;
+  const flagGrid = document.createElement('div');
+  flagGrid.className = 'em-cat-grid';
+  FLAG_ITEMS.forEach(f => {
+    const b = document.createElement('button');
+    b.className = 'em-btn';
+    b.title = f.title;
+    b.innerHTML = `<img src="https://flagcdn.com/w40/${f.code}.png" alt="${escAttr(f.title)}" style="width:20px;height:14px;object-fit:cover;border-radius:2px;vertical-align:middle;" />`;
+    b.onclick = () => addEmoji(f.emoji);
+    flagGrid.appendChild(b);
+  });
+  flagSec.appendChild(flagGrid);
+  pBody.appendChild(flagSec);
 }
 initEmojis();
 
@@ -500,11 +526,11 @@ function renderMainHistory(history) {
   box.scrollTop = box.scrollHeight;
 }
 
-function completeJoinSuccess(res, modeUsed, nameUsed, passUsed, colorUsed) {
+function completeLoginSuccess(res, usedMode, usedName, usedPass, usedColor) {
   me = res.user;
-  selectedColor = me.color || colorUsed || selectedColor;
+  selectedColor = me.color || usedColor || selectedColor;
   sessionStorage.setItem('chatUser', JSON.stringify(me));
-  savePersistentAuth(modeUsed, nameUsed, passUsed, selectedColor);
+  savePersistentAuth(usedMode, usedName, usedPass, selectedColor);
 
   clearAutoLoggingState();
   document.getElementById('loginScreen').style.display = 'none';
@@ -527,35 +553,38 @@ function enterChat() {
       err.textContent = res?.err || 'Greška pri prijavi.';
       return;
     }
-    completeJoinSuccess(res, loginMode, name, pass, selectedColor);
+    completeLoginSuccess(res, loginMode, name, pass, selectedColor);
   });
 }
 
 function tryAutoLogin() {
-  if (me || autoLoginAttempted) return;
-  const savedAuth = getPersistentAuth();
-  if (!savedAuth) {
+  if (me || autoLoginInProgress) return false;
+  const saved = getPersistentAuth();
+  if (!saved) {
     clearAutoLoggingState();
-    return;
+    return false;
   }
 
-  autoLoginAttempted = true;
+  autoLoginInProgress = true;
+  selectedColor = saved.color || selectedColor;
   socket.emit('join', {
-    mode: savedAuth.mode,
-    name: savedAuth.name,
-    pass: savedAuth.pass,
-    color: savedAuth.color || selectedColor,
+    mode: saved.mode,
+    name: saved.name,
+    pass: saved.pass,
+    color: selectedColor,
     token: sessionToken
   }, res => {
-    if (res?.ok) {
-      completeJoinSuccess(res, savedAuth.mode, savedAuth.name, savedAuth.pass, savedAuth.color || selectedColor);
-    } else {
+    autoLoginInProgress = false;
+    if (!res?.ok) {
       clearPersistentAuth();
       clearAutoLoggingState();
       const err = document.getElementById('loginErr');
-      if (err && res?.err) err.textContent = res.err;
+      if (err) err.textContent = res?.err || '';
+      return;
     }
+    completeLoginSuccess(res, saved.mode, saved.name, saved.pass, selectedColor);
   });
+  return true;
 }
 
 document.getElementById('inpName')?.addEventListener('input', e => {
@@ -584,9 +613,10 @@ socket.on('connect', () => {
     st.textContent = '● Povezano sa serverom';
     st.style.color = '#2ecc71';
   }
-  const saved = sessionStorage.getItem('chatUser');
-  if (saved && me) {
-    const u = JSON.parse(saved);
+
+  const savedSession = sessionStorage.getItem('chatUser');
+  if (savedSession && me) {
+    const u = JSON.parse(savedSession);
     socket.emit('resume', { token: sessionToken, name: u.name }, res => {
       if (res?.ok) {
         me = res.user;
@@ -596,11 +626,15 @@ socket.on('connect', () => {
         if (box && box.children.length === 0) {
           renderMainHistory(res.history || res.mainHistory);
         }
+      } else {
+        me = null;
+        tryAutoLogin();
       }
     });
-  } else {
-    tryAutoLogin();
+    return;
   }
+
+  tryAutoLogin();
 });
 
 socket.on('disconnect', () => {
@@ -635,18 +669,18 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function logout() {
-  stopRadioClean(true);
-  clearPersistentAuth();
-  sessionStorage.removeItem('chatUser');
+  stopRadioStream('Zaustavljeno');
   socket.emit('explicitLogout');
+  sessionStorage.removeItem('chatUser');
+  clearPersistentAuth();
   setTimeout(() => location.reload(), 120);
 }
 
 socket.on('forceLogout', msg => {
-  stopRadioClean(true);
-  clearPersistentAuth();
-  sessionStorage.removeItem('chatUser');
+  stopRadioStream('Zaustavljeno');
   alert(msg);
+  sessionStorage.removeItem('chatUser');
+  clearPersistentAuth();
   location.reload();
 });
 
